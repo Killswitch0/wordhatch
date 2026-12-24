@@ -446,4 +446,5 @@ Synthetic data and a fake Anki in containers without network, and the rendered p
 - **Docker tests without the fixed platform.** 513 passed and 9 skipped on ARM64, and the same on x86-64, emulated on an M2. The app started on both and kept a saved word after a restart.
 - **Tight limit.** With all checks running at once, one emulated test failed: its stand-in speech process gets 0.2 s to start and stop. It passed alone, ten times in a row.
 - **Speech.** Kokoro made a valid WAV of one word in the emulated x86-64 image. Nobody listened to it.
-- **Still open.** The new x86-64 job on GitHub. On a real Linux machine: Anki, pictures and `./vocab`.
+- **GitHub, both architectures.** All three jobs passed for commit `c0c4cd7`. The Docker tests gave 513 passed and 9 skipped on native ARM64 and native x86-64 Linux, and the app kept a saved word after a restart on both.
+- **Still open.** On a real Linux machine: Anki, pictures and `./vocab`.
