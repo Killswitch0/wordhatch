@@ -5,7 +5,7 @@
 ```mermaid
 flowchart LR
   UI[Local browser] -->|127.0.0.1 port 8787| Web
-  subgraph Docker Desktop
+  subgraph Docker
     subgraph One Linux process
       Web[Flask and Waitress] --> Core[Capture, registry, drafts]
       Web --> Worker[Capture and delivery workers]
@@ -32,6 +32,7 @@ Compose service `app` publishes **127.0.0.1:8787:8787** only. Waitress listens o
 1. Install Desktop and AnkiConnect separately on the host. Leave the listener on 127.0.0.1:8765. No wildcard bind, broad CORS rule or forwarded add-on port. Connect only from the server. No API key handling by the coding agent. If auth is required and no approved secret provisioning exists, keep integration disabled.
 2. Try `host.docker.internal:8765` from the actual Compose service using non-mutating capability checks on a disposable target. [Docker documents this name](https://docs.docker.com/desktop/features/networking/networking-how-tos), but a host-only listener may be unreachable. Container loopback in bridge mode refers to the container.
 3. If bridge fails, test the opt-in [Desktop host networking](https://docs.docker.com/engine/network/drivers/host/) option (4.34+, layer 4, incompatible with Enhanced Container Isolation). Use the opt-in `docker compose -f compose.yaml -f compose.host.yaml up -d` configuration with `network_mode: host`, **no ports**, server bound to **127.0.0.1** and client targeting 127.0.0.1. It reduces isolation. Require affirmative validation of loopback reachability and lack of LAN exposure. Never weaken isolation settings automatically.
+   With Docker Engine on Linux, a bridge container cannot reach a listener on the host's 127.0.0.1, so Anki needs this override there. A stand-in listener confirmed this. Real Anki on Linux is untested.
 4. If neither route passes, retain offline mode. Accept exported Anki text as dated evidence of past vocabulary, never authoritative absence. Investigate a narrow approved local relay only if needed. No silent browser-to-Anki fallback. Validate no unrelated port or service. See [port publishing](https://docs.docker.com/engine/network/port-publishing), including older Engine loopback caveats.
 
 ## Small modules, introduced when used

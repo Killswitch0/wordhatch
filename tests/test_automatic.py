@@ -394,7 +394,7 @@ def test_awake_answers_only_while_there_is_work(night, anki):
     anki.closed = True
     for _ in range(3):
         night.round()
-    assert html(night.web, "/awake") == "no"  # An idle Mac may sleep while Anki is closed.
+    assert html(night.web, "/awake") == "no"  # An idle computer may sleep while Anki is closed.
 
 
 def test_turning_it_off_during_the_export(night, anki, monkeypatch):

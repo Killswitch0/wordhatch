@@ -104,7 +104,7 @@ find_assistants() {
         if signed_in "$name"; then
             found="$found$name "
         else
-            echo "Note: $name is installed but not signed in. Run $name once in Terminal, then ./vocab again."
+            echo "Note: $name is installed but not signed in. Run $name once in a terminal, then ./vocab again."
         fi
     done
     case "$found" in
@@ -137,7 +137,7 @@ download() {
 setup() {
     offline=${1:-}
     case "$offline" in "" | offline) ;; *) fail "Use ./vocab setup or ./vocab setup offline" ;; esac
-    [ "$(uname -sm)" = "Darwin arm64" ] || fail "This setup is for Macs with an Apple chip."
+    [ "$(uname -sm)" = "Darwin arm64" ] || fail "This setup script supports only macOS on Apple Silicon so far. For other systems, see Where it runs in README.md."
     need_docker
     find_assistants
     # The only question, and only if nothing could write the cards. Scripts get the small setup.
@@ -203,8 +203,8 @@ check_files() {
     done
 }
 
-# Docker cannot use the Mac's graphics chip for pictures, so this part runs on the Mac.
-# It listens on this Mac only and frees its memory after a minute without work.
+# Docker on macOS cannot use the graphics chip for pictures, so this part runs on the host.
+# It listens on this computer only and frees its memory after a minute without work.
 start_pictures() {
     answers "$PICTURES" && return
     echo "Starting the picture engine"
@@ -230,10 +230,10 @@ stop_apps() {
         done
 }
 
-# Holds off idle sleep only while the app says that it is working. Nothing is changed in System Settings.
+# Holds off idle sleep only while the app says that it is working. No system settings are changed.
 stay_awake() {
     answers "$APP/health" || fail "The app is not running. Start it with ./vocab"
-    echo "Keeping the Mac awake until the work is done. Leave this window open and the lid up. Ctrl-C ends it."
+    echo "Keeping the computer awake until the work is done. Leave this window open, and the lid of a laptop. Ctrl-C ends it."
     # Five quiet checks in a row, so a short pause between two steps does not end it.
     caffeinate -i sh -c '
         quiet=0
@@ -241,7 +241,7 @@ stay_awake() {
             if [ "$(curl -fs -m 5 "$1/awake")" = yes ]; then quiet=0; else quiet=$((quiet + 1)); fi
             sleep "$2"
         done' awake "$APP" "${VOCAB_AWAKE_SECONDS:-30}"
-    echo "The work is done or waiting for you. The Mac may sleep again."
+    echo "The work is done or waiting for you. The computer may sleep again."
 }
 
 stop_pictures() {
@@ -252,7 +252,7 @@ stop_pictures() {
     done
 }
 
-# Claude Code or Codex uses its own login on this Mac, never an API key. It gets text on stdin and prints text.
+# Claude Code or Codex uses its own login on this computer, never an API key. It gets text on stdin and prints text.
 # It has no working tools and starts in an empty folder, so words in a list cannot make it read files or run anything.
 # Several requests at once make a long list much faster. The app gives every writer different words.
 ask_assistants() {
@@ -388,7 +388,7 @@ awake)
 *)
     echo "./vocab              start the app and open it"
     echo "./vocab try [words]  test cards with Anki off and nothing saved"
-    echo "./vocab awake        keep this Mac awake until the current work is done"
+    echo "./vocab awake        keep this computer awake until the current work is done"
     echo "./vocab stop         stop everything"
     echo "./vocab setup        first-time setup, safe to repeat"
     echo "./vocab setup offline  also install Qwen 9B, a local AI for use without internet"

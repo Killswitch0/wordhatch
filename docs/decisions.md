@@ -275,7 +275,7 @@ Trade-off. The first picture comes later, and after a usage limit finished descr
 
 24 December 2026. The Compose files no longer force `linux/arm64`, because nothing in the images needs it. Docker builds for the machine it runs on, so a Mac still gets ARM64. This changes D28: the Docker tests now run on both kinds of Linux runner.
 
-`./vocab` stays for Apple Silicon Macs. It downloads a Metal build of the picture engine and uses macOS commands. Revisit when someone can test it on a real Linux machine.
+The app is meant to stay neutral. Only `./vocab` is limited to macOS on Apple Silicon so far, because it downloads a Metal build of the picture engine and uses macOS commands. The documents claim other systems only as far as they are tested. Revisit when someone can test a setup script on another system.
 
 ## Scope review
 

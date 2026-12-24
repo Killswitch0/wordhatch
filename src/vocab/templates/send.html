@@ -44,7 +44,7 @@
         </div>
       </fieldset>
       <div class="row"><button id="confirm-button" data-cards="{{ cards }}">Add {{ cards }}</button><a href="{{ url_for('index') }}">{{ 'No, I will add them myself' if plan.batch else 'Cancel' }}</a></div>
-      {% if plan.batch %}<p><small>This is for this paste only. If the profile, the deck or the note type changes, nothing is added and your cards wait here. Keep Anki open. To keep the Mac awake overnight, plug it in, leave the lid open and run <code>./vocab awake</code> in Terminal.</small></p>{% endif %}
+      {% if plan.batch %}<p><small>This is for this paste only. If the profile, the deck or the note type changes, nothing is added and your cards wait here. Keep Anki open. To keep the computer awake overnight, plug it in, leave a laptop's lid open and run <code>./vocab awake</code> in a terminal.</small></p>{% endif %}
       <p><small>Only new notes are added. Existing notes, reviews, decks, templates and media files are not changed.</small></p>
     </form>
 {% endblock %}

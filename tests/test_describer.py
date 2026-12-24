@@ -107,7 +107,7 @@ def test_the_learner_chooses_between_claude_and_codex(desk):
     desk.paste("harmonica", assistant="codex")
     assert asks_for(desk) == "codex"
     assert '<option value="codex" selected>' in html(desk.web) and '<option value="codex" selected>' in html(desk.web, "/ask-ai")
-    assert asks_for(desk, CLI) is None  # Codex was removed from the Mac. Claude does not take over by itself.
+    assert asks_for(desk, CLI) is None  # Codex was removed from the computer. Claude does not take over by itself.
     page = html(desk.web)
     assert "1 card waits for Codex, which is not connected" in page and "Use Claude instead" in page
     assert '<option value="codex" selected>Codex (not connected)' in page and '<option value="claude">Claude</option>' in page

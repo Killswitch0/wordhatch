@@ -48,7 +48,7 @@
     <div class="notice"><div><p><strong>Needs attention.</strong>
       {% if d.left %}No usable description for {{ d.left[:5]|join(', ') }}{% if d.left|length > 5 %} and {{ d.left|length - 5 }} more{% endif %}.{% endif %}
       {% if d.reason %}{{ d.name }} gave no answer: “{{ d.reason }}”{% if d.waiting %} The app tries again by itself.{% endif %}{% endif %}{% if d.done %} {{ d.done }} finished description{{ " is" if d.done == 1 else "s are" }} saved.{% endif %}
-      {% if d.waiting and not d.connected %}{{ d.waiting }} card{{ ' waits' if d.waiting == 1 else 's wait' }} for {{ d.name }}, which is not connected. Run ./vocab in Terminal. If that does not help, sign in to {{ d.name }} there first.{% endif %}</p>
+      {% if d.waiting and not d.connected %}{{ d.waiting }} card{{ ' waits' if d.waiting == 1 else 's wait' }} for {{ d.name }}, which is not connected. Run ./vocab in a terminal. If that does not help, sign in to {{ d.name }} there first.{% endif %}</p>
       {% if d.left and d.answer %}<p><a href="{{ url_for('batch_preview', batch_id=d.answer) }}">See the last answer</a></p>{% endif %}</div>
       <form class="inline row" action="{{ url_for('describe_restart') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="link" name="action" value="again">Try again now</button>{% for value, name in d.found.items() if value != d.chosen %}<button class="link" name="action" value="{{ value }}">Use {{ name }} instead</button>{% endfor %}<button class="link" name="action" value="local">{{ 'Use the local AI' if board.can_write else 'Continue without AI' }}</button></form></div>

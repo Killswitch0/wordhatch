@@ -1,6 +1,6 @@
 """Descriptions from Claude Code or Codex without copy and paste.
 
-`./vocab` keeps a small loop running on the Mac. It asks the app for a request, gives the text to the assistant and brings
+`./vocab` keeps a small loop running on the host. It asks the app for a request, gives the text to the assistant and brings
 the answer back. A mark on each card says that it still waits, so a restart of either side continues where it was.
 A long list is written in parts, side by side. The cards get their text when all parts are there, as one JSON file.
 """

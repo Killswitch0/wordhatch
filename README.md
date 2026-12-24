@@ -8,16 +8,15 @@ Wordhatch turns words and phrases into reviewed Anki cards on your computer. The
 
 ## Quick Start
 
+The app runs in Docker and is not tied to one operating system. The setup script `./vocab` currently supports macOS 26 or newer on Apple Silicon. For other systems, see [Where it runs](#where-it-runs).
+
 You need:
 
-- an Apple Silicon Mac with macOS 26 or newer
 - [Docker Desktop](https://www.docker.com/products/docker-desktop), opened once
-- [Claude Code](https://code.claude.com/docs/en/setup) or the [Codex CLI](https://developers.openai.com/codex/cli), signed in. Run `claude` or `codex` once in Terminal.
+- [Claude Code](https://code.claude.com/docs/en/setup) or the [Codex CLI](https://developers.openai.com/codex/cli), signed in. Run `claude` or `codex` once in a terminal.
 - for sending cards, [Anki](https://apps.ankiweb.net/) with the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159) (code `2055492159`). Restart Anki after adding it.
 
-The core app also runs on Linux. The one-command setup, with pictures and automatic text, currently needs an Apple Silicon Mac.
-
-Get the code with `git clone`, or download it as a ZIP file from GitHub. Open Terminal in the project folder and run this once:
+Get the code with `git clone`, or download it as a ZIP file from GitHub. Open a terminal in the project folder and run this once:
 
 ```sh
 ./vocab setup
@@ -34,7 +33,7 @@ Setup finds Claude Code and Codex by itself. If you have both, choose one on the
 | Other tasks | Command |
 |---|---|
 | Try a few cards without Anki | `./vocab try fragile "break the ice"` |
-| Keep the Mac awake while cards are made | `./vocab awake` |
+| Keep the computer awake while cards are made | `./vocab awake` |
 | Stop | `./vocab stop` |
 | Add the optional local AI | `./vocab setup offline` |
 | Run automated tests | `docker compose --env-file /dev/null run --rm --build test` |
@@ -59,6 +58,18 @@ You can do this at any time later. Without any AI, the app still makes audio, an
 Choose Claude, Codex, the local AI or nobody in **Settings → New cards**. The box under the text field does the same for Claude and Codex. The app never changes to another one by itself. If your choice is not available, new cards wait and the page says so.
 
 Open **http://127.0.0.1:8787** if the browser does not open automatically. Daily startup starts Docker if needed, starts or reuses the local picture engine and opens the app. The trial uses temporary storage, disables Anki and discards its cards when stopped. The daily app and trial share the same address, so starting one stops the other.
+
+## Where it runs
+
+| System | Status |
+|---|---|
+| macOS 26 or newer, Apple Silicon | All features, with `./vocab`. This is the setup in daily use. |
+| Linux, ARM64 and x86-64 | The core app is tested on every push: adding, reviewing and editing words. Audio, pictures, Anki and `./vocab` are not tested on a real Linux machine. |
+| Windows | Not tested. There is no setup script. |
+
+Start only the core app with `docker compose --env-file /dev/null up --build -d` and open **http://127.0.0.1:8787**. Without the script, no AI is connected, but you can [copy meanings from a chat](#by-hand-with-chatgpt-or-claude-in-the-browser).
+
+Only two parts depend on the system: the script, and the picture engine it installs, which is built for Apple graphics chips and macOS 26. The app reaches the engine through a local address, so a build for another system could take its place.
 
 ## Use it every day
 
@@ -108,10 +119,10 @@ A chat in the browser cannot read or write files for this app, so here you carry
 
 ### Large batches overnight
 
-1. Open Anki with the right profile and plug the Mac in.
+1. Open Anki with the right profile and plug the computer in.
 2. Paste the words, tick **Automatically export to Anki when generation is complete** and press **Add words**.
 3. Check the profile and deck on the next page and confirm. That is the last click.
-4. In Terminal, in this folder, run `./vocab awake`. Leave the lid open. The screen may turn off.
+4. In a terminal, in this folder, run `./vocab awake`. Leave a laptop's lid open. The screen may turn off.
 
 In the morning the home page shows how many cards were made, added, left out as duplicates or not added, and in which deck. With pictures on, expect one to one and a half minutes per card, so 200 words take most of a night.
 
@@ -119,7 +130,7 @@ In the morning the home page shows how many cards were made, added, left out as 
 - Before adding, the app compares the profile, deck and note type with what you confirmed. If anything changed, it adds nothing and keeps the cards. Press **Turn on again** to confirm anew.
 - If Anki is closed, the cards wait and are added when the same profile is open again. Finished cards are not made again, also after a restart of the app.
 - A card with a missing meaning, recording or picture is tried twice more and then stays in the app. The other cards are added.
-- Without `./vocab awake` an idle Mac can fall asleep and everything pauses. It continues when the Mac wakes up. The command changes no system settings and ends when the work is done.
+- Without `./vocab awake` an idle computer can fall asleep and everything pauses. It continues when the computer wakes up. The command changes no system settings and ends when the work is done.
 
 **Library** finds any word by its spelling, meaning or example. Click a word to see its card, listen, edit it or make a new version of one part. Tick words to add several cards to Anki at once. Words you deleted in Anki are under **Deleted in Anki**, and **Add it again** makes a new card with the same content. The search, filters and page stay when you open a word and come back.
 
@@ -148,7 +159,7 @@ The app knows a profile by its name, because AnkiConnect gives no permanent ID. 
 | Pronunciation | Full-precision Kokoro 82M, American English Heart voice. Word, meaning and example audio. |
 | Pictures | Host stable-diffusion.cpp with FLUX.2 klein 4B Q4, a Qwen3 text encoder and a small decoder. Earlier Bonsai weights are a supported fallback if klein is missing. |
 
-The picture engine needs its own small Qwen3 file to read descriptions. It is not the optional text model, so do not delete it. Pictures run on the Mac's GPU and usually take about 30–50 seconds on an M2. Grammar words and abstract ideas may have no picture. Turn automatic generation off in **Settings**. Manual editing and older cards continue to work without models. Import a glossary with `term`, `answer` and optional `example` columns from **Settings → Advanced tools → Glossaries**.
+The picture engine needs its own small Qwen3 file to read descriptions. It is not the optional text model, so do not delete it. Pictures run on the graphics chip and usually take about 30–50 seconds on an Apple M2. Grammar words and abstract ideas may have no picture. Turn automatic generation off in **Settings**. Manual editing and older cards continue to work without models. Import a glossary with `term`, `answer` and optional `example` columns from **Settings → Advanced tools → Glossaries**.
 
 The launcher enables Anki delivery and media in daily mode. The direct Docker startup below leaves Anki disabled and runs the core image without optional speech packages or the host image launcher. It can still discover already running local generation engines.
 
@@ -159,7 +170,7 @@ docker compose --env-file /dev/null up --build -d
 docker compose --env-file /dev/null stop
 ```
 
-Words from Terminal go to the same AI as words from the page. For stdin capture while the daily app is running, pipe UTF-8 text into `docker compose --env-file /dev/null -p vocab -f compose.yaml -f compose.kokoro.yaml exec -T app python -m vocab.cli capture --language en`. If the acknowledgment is uncertain, retry the same text using the printed `--request-id`.
+Words from the terminal go to the same AI as words from the page. For stdin capture while the daily app is running, pipe UTF-8 text into `docker compose --env-file /dev/null -p vocab -f compose.yaml -f compose.kokoro.yaml exec -T app python -m vocab.cli capture --language en`. If the acknowledgment is uncertain, retry the same text using the printed `--request-id`.
 
 Additional [provider options and configuration](docs/enrichment.md) include eSpeak NG, Piper, explicit text model selection and experimental Draw Things. [Anki connection and mapping](docs/anki.md) covers read/write modes and the local networking fallback.
 
@@ -174,7 +185,7 @@ Additional [provider options and configuration](docs/enrichment.md) include eSpe
 | Audio is unavailable | Use the daily launcher or the Kokoro Compose override. Check the local voice files and audio setting. |
 | Cannot connect to Anki | Open Anki with AnkiConnect enabled, verify the intended profile and mappings. See [connection troubleshooting](docs/architecture.md#host-connection-gate). |
 | Anki sends slowly or stops | Keep its window visible. 100 cards take about 15 seconds in a small collection and longer in a large one. Review confirmed, unsent and uncertain items in the delivery log. Follow [recovery](docs/anki.md#reconciliation-after-restart-or-retry) before any resend. |
-| Cards wait for Claude or Codex | Run `./vocab` again. It says what is connected. If one is not signed in, run `claude` or `codex` once in Terminal, then `./vocab` again. |
+| Cards wait for Claude or Codex | Run `./vocab` again. It says what is connected. If one is not signed in, run `claude` or `codex` once in a terminal, then `./vocab` again. |
 | Port 8787 is busy | Stop the daily/trial or manually started Compose instance using its matching stop command. |
 
 ## Data, tests and architecture
@@ -193,10 +204,10 @@ GitHub Actions runs [these checks](.github/workflows/ci.yml) on every push and p
 docker compose --env-file /dev/null run --rm --build test        # Python tests
 docker run --rm -v "$PWD:/app:ro" -w /app ghcr.io/astral-sh/ruff:0.17.8 check --no-cache src tests
 node tests/test_editor_browser.js                                # needs Node.js
-uv run --locked pytest tests/test_launcher.py                    # ./vocab itself, needs uv and a Mac
+uv run --locked pytest tests/test_launcher.py                    # ./vocab itself, needs uv
 ```
 
-GitHub also checks the Compose files and starts the app once. Picture quality, voices, real Claude or Codex answers and real Anki exports are tested by hand on a Mac.
+GitHub also checks the Compose files and starts the app once. Picture quality, voices, real Claude or Codex answers and real Anki exports are tested by hand, so far only on macOS.
 
 ## Further reading
 

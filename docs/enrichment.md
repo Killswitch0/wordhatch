@@ -61,7 +61,7 @@ Sources for model selection and licenses: [Kokoro full-precision release](https:
 
 ## Illustrations
 
-The daily engine, stable-diffusion.cpp, runs on the host at port 7860 for Apple GPU acceleration. Setup installs these files under `models/image/`:
+The daily engine, stable-diffusion.cpp, runs on the host at port 7860, because Docker on macOS cannot use the graphics chip. The app needs only its local HTTP address, so a build for another system could replace it, but none has been tested. Setup installs the Apple GPU build and its models under `models/image/`:
 
 | File | Purpose |
 |---|---|

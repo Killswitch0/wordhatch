@@ -1,4 +1,4 @@
-# Opt-in only after Docker Desktop host networking has been enabled and validated.
+# Opt-in. On Docker Desktop, enable and validate host networking first.
 services:
   app:
     network_mode: host

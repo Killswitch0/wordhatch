@@ -44,6 +44,7 @@ The [acceptance scenarios](verification.md) define the referenced lettered IDs. 
 - **ChatGPT and Claude answers** — paste a real answer from each, one of them for a long list, and export the cards to the disposable profile. See [evidence](validation.md#descriptions-from-chatgpt-or-claude--24-december-2026).
 - **Claude Code and Codex exchange** — run a long list, meet a real usage limit, and export the cards to the disposable profile. See [evidence](validation.md#exchange-with-claude-code--24-december-2026).
 - **V7 / text** — continue judging English quality and translation accuracy. The local model was exercised with real generation, with translation errors reported.
+- **Other systems** — on a real Linux machine, try audio, pictures, Anki and `./vocab`. Windows is untested. See [D29](decisions.md).
 - **Browser** — Chrome walkthrough passed in earlier real-browser checks. Safari and Firefox remain untested.
 
 The latest image and speech review pages are local evaluation artifacts. Their measurements and known limitations are recorded in [validation](validation.md#pictures-that-show-the-right-meaning--23-december-2026) and [D15–D17](decisions.md).

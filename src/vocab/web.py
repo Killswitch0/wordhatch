@@ -485,7 +485,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
 
     @app.get("/awake")
     def awake():
-        """For ./vocab awake: is there work that an idle Mac would interrupt?"""
+        """For ./vocab awake: is there work that an idle computer would interrupt?"""
         exchange = describer.status(database, connected())
         busy = bool((autopilot and autopilot.status()["busy"]) or (sender and sender.active())
                     or (unattended and any(record["state"] != "waiting" for record in unattended.open()))
