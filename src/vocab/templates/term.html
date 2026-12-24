@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ term.display }} · Wordhatch{% endblock %}
+{% block main %}
+  <p><a data-library data-return-to-list href="{{ url_for('registry_page', _anchor='term-' ~ term.id) }}">← Library</a></p>
+  <h1>{{ term.display }}</h1>
+  <p><small>{% if term.ignored_at %}Ignored · {% endif %}Pasted {{ term.encounter_summary.encounters }} time{{ '' if term.encounter_summary.encounters == 1 else 's' }}{% if term.encounter_summary.first_encounter %} · First collected {{ term.encounter_summary.first_encounter|utc }} · Last encountered {{ term.encounter_summary.last_encounter|utc }}{% endif %}</small></p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if term.gone and not term.ignored_at and not term.drafts|selectattr('state', 'in', ['draft', 'approved'])|selectattr('purpose')|list %}
+  <article class="row spread"><span>This word was deleted in Anki. A new card starts with the same text, picture and audio.</span>
+    <form method="post" action="{{ url_for('library_add_again') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button name="term" value="{{ term.id }}">Add it again</button></form></article>
+  {% endif %}
+  <h2>Cards</h2>
+  {% for draft in term.drafts %}
+    <article><a href="{{ url_for('editor_page', draft_id=draft.id) }}"><strong>{{ draft.fields.answer or 'No meaning yet' }}</strong></a>
+      <small>{% if draft.purpose %}{{ draft.purpose }} · {% endif %}{{ {'draft':'in your cards','approved':'in your cards','rejected':'removed','exported':'added to Anki'}[draft.state] }}</small>
+    </article>
+  {% else %}<p>No cards made here.</p>{% endfor %}
+  <details id="meaning"{% if error %} open{% endif %}><summary>Add another meaning</summary>
+  <form action="{{ url_for('purpose', term_id=term.id) }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="purpose">Which meaning?</label>
+    <input id="purpose" name="purpose" required maxlength="120" placeholder="e.g. river edge">
+    <label for="reason">Why a second card?</label>
+    <input id="reason" name="reason" required maxlength="1000" value="A different meaning">
+    <div class="row"><button>Make a card</button></div>
+  </form></details>
+  <details><summary>Ignore or merge this word</summary>
+  <form class="inline" method="post" action="{{ url_for('ignore', term_id=term.id) }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="secondary" name="action" value="{{ 'restore' if term.ignored_at else 'ignore' }}">{{ 'Stop ignoring' if term.ignored_at else 'Ignore from now on' }}</button>
+  </form>
+  <p><a href="{{ url_for('merge_page', term_id=term.id) }}">Merge with another word</a></p>
+  {% if term.aliases %}<p>Merged forms: {% for alias in term.aliases %}{{ alias.display }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% for alias in term.aliases %}{% for record in alias.history %}<p><small>{{ alias.display }} · {{ record.at|utc }} · {{ record.reason }}</small></p>{% endfor %}{% endfor %}{% endif %}
+  </details>
+  <h2>In Anki</h2>
+  {% if term.last_observed %}<p>{{ term.current_note_count }} note{{ '' if term.current_note_count == 1 else 's' }} in Anki · Last seen {{ term.last_observed|utc }}</p>{% endif %}
+  {% for observation in term.observations %}
+    <article><strong>{{ 'In Anki' if observation.current else 'Earlier in Anki' }}</strong>
+      {% if observation.in_scope is sameas false %}<span class="badge">Outside duplicate scope</span>{% elif observation.in_scope is none %}<span class="badge">Scope uncertain</span>{% endif %}
+      {% if observation.other_profile %}<span class="badge">Other profile · not a duplicate here</span>{% endif %}
+      <small>{% if term.profiles.get(observation.source) %}Profile {{ term.profiles[observation.source] }} · {% endif %}{{ observation.finished_at|utc }} · Note {{ observation.note_id }}{% if observation.end_reason %} · {{ {'removed_note': 'the note was deleted in Anki', 'changed_field': 'the word was changed in Anki', 'changed_evidence': 'its decks or cards changed', 'merged_identity': 'merged with another word', 'excluded': 'left out of the duplicate check', 'coverage_unknown': 'could not be read'}.get(observation.end_reason, observation.end_reason) }}{% endif %}</small>
+      {% if observation.resolution %}<p>Manual field mapping · {{ observation.resolution.reason }}</p>{% endif %}
+      {% for card in observation.decks %}<p>{{ card.path }}{% if card.home %} · home {{ card.home.name }}{% endif %}</p>{% endfor %}
+      <details><summary>Text in Anki</summary><pre>{{ observation.raw_form }}</pre></details>
+    </article>
+  {% else %}<p>Not found in Anki so far.</p>{% endfor %}
+  {% for imported in term.imported_observations %}
+    <article><strong>Imported as an existing Anki word</strong><p>{{ imported.encountered_at|utc }} · Not known if it is still there</p>
+      <a href="{{ url_for('occurrence_page', occurrence_id=imported.id) }}">View original encounter</a></article>
+  {% endfor %}
+  {% if term.imported_count > term.imported_observations|length %}<p>Showing the latest 100 of {{ term.imported_count }} imported observations. Browse all encounters below.</p>{% endif %}
+  <h2>Sent from here</h2>
+  {% for receipt in term.receipts %}<article><strong>{{ {'confirmed': 'Added to Anki', 'uncertain': 'Not sure it reached Anki', 'sending': 'Being added', 'ready': 'Prepared, not sent', 'rejected': 'Not added', 'cancelled': 'Cancelled before sending'}[receipt.state] }}</strong>
+    {% if receipt.remote_note_id %}<p>Note {{ receipt.remote_note_id }} · {{ receipt.confirmed_at|utc }}</p>{% endif %}
+    <small>{% if term.profiles.get(receipt.source) %}Profile {{ term.profiles[receipt.source] }} · {% endif %}{{ receipt.created_at|utc }}</small></article>
+  {% else %}<p>Nothing sent yet.</p>{% endfor %}
+  <h2>Where you met it</h2>
+  {% for row in term.occurrences %}
+    <article><a href="{{ url_for('occurrence_page', occurrence_id=row.id) }}">{{ row.raw_form }}</a>
+      <p>{{ row.decision.reason }}{% if row.state == 'review' %} · needs your answer{% elif row.state == 'superseded' %} · replaced by a later reading of the same paste{% endif %}</p><small>{{ row.encountered_at|utc }}</small>
+      {% if row.context %}<details><summary>Source context</summary>{% for key,value in row.context.items() if key != 'context_edits' %}<p>{{ key }} · {{ value }}</p>{% endfor %}</details>{% endif %}
+    </article>
+  {% else %}<p>No collected occurrences on this page.</p>{% endfor %}
+  {% if term.encounter_page or term.encounter_more %}<nav aria-label="Encounter history pages" class="actions">
+    {% if term.encounter_page %}<a href="{{ url_for('term_page', term_id=term.id, page=term.encounter_page-1) }}">Previous</a>{% endif %}
+    <span>Page {{ term.encounter_page+1 }}</span>
+    {% if term.encounter_more %}<a href="{{ url_for('term_page', term_id=term.id, page=term.encounter_page+1) }}">Next</a>{% endif %}
+  </nav>{% endif %}
+{% endblock %}

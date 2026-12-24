@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Import preview · Wordhatch{% endblock %}
+{% block main %}
+    <h1>{{ 'Your paste' if batch.confirmed_at else 'Check before adding' }}</h1>
+    <p role="status">{{ count }} word{{ '' if count == 1 else 's' }} found.{% if count > rows|length %} The first {{ rows|length }} are shown.{% endif %} Your original is saved.</p>
+    {% if options.historical_anki %}<p>These will be remembered as words you already have. No cards are made.</p>{% endif %}
+    {% if header_notes %}<ul>{% for note in header_notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}
+    <a href="{{ url_for('batch_original', batch_id=batch.id) }}">Download the original</a>
+    {% if batch.confirmed_at %} · <a href="{{ url_for('encounters_page', batch=batch.id) }}">What happened to each word</a> · <a href="{{ url_for('drafts_page', batch=batch.id) }}">Cards from this paste</a>{% endif %}
+    {% if issues %}<ul class="error">{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
+    {% for locator, raw, context, language in rows %}
+      <article><small>{{ locator }} · {{ language }}</small><pre>{{ raw }}</pre>
+        {% if locator in extracted %}{% if extracted[locator].error %}<p class="error">{{ extracted[locator].error }}</p>{% else %}<p>Word: {{ extracted[locator].text }}</p>{% endif %}{% endif %}
+        {% if context %}<details><summary>Context</summary><dl>{% for key,value in context.items() %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></details>{% endif %}
+      </article>
+    {% endfor %}
+    {% if batch.state != 'complete' %}
+      <form action="{{ url_for('batch_confirm', batch_id=batch.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if request.args.get('automatic') == 'yes' %}<input type="hidden" name="automatic" value="yes">{% endif %}
+        <button>{{ 'Try again' if batch.state == 'partial' else 'Add ' ~ count ~ ' word' ~ ('' if count == 1 else 's') }}</button>
+      </form>
+    {% endif %}
+    <details>
+      <summary>This looks wrong. Read it differently</summary>
+      <form action="{{ url_for('batch_reparse', batch_id=batch.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% include 'import_options.html' %}
+        <button>Show again</button>
+      </form>
+    </details>
+{% endblock %}

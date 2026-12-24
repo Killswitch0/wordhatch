@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Answer from ChatGPT or Claude · Wordhatch{% endblock %}
+{% macro words(rows) %}{{ rows|map(attribute='word')|join(', ') }}{% endmacro %}
+{% block main %}
+  {% set waiting = not batch.confirmed_at %}
+  <h1>{{ 'Check the answer' if waiting else 'Your imported answer' }}</h1>
+  <p role="status">{{ answer.rows|length }} card{{ '' if answer.rows|length == 1 else 's' }} found: {{ answer.new }} new, {{ answer.described|length }} for cards you already have{% if answer.known %}, {{ answer.known|length }} left out{% endif %}{% if answer.similar %}, {{ answer.similar|length }} that look like other words{% endif %}. Your original is saved.
+    <a href="{{ url_for('batch_original', batch_id=batch.id) }}">Download it</a></p>
+  {% if answer.issues %}<div class="notice"><div><strong>Not everything could be used</strong>
+    <ul class="plain">{% for issue in answer.issues %}<li>{{ issue }}</li>{% endfor %}</ul></div></div>{% endif %}
+  {% if answer.missing and waiting %}
+  <form class="notice" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for word in answer.missing %}{% if word.card %}<input type="hidden" name="card" value="{{ word.card }}">{% endif %}{% endfor %}
+    <textarea name="text" hidden>{% for word in answer.missing if not word.card %}{{ word.word }}
+{% endfor %}</textarea>
+    <div><p><strong>{{ answer.missing|length }} requested word{{ ' is' if answer.missing|length == 1 else 's are' }} missing:</strong> {{ answer.missing|map(attribute='word')|join(', ') }}. You can import this part now and the rest later.</p>
+      <p id="ai-note" role="status" hidden></p></div>
+    <button type="button" class="link" data-ask-ai>Copy a request for {{ 'it' if answer.missing|length == 1 else 'them' }}</button>
+  </form>
+  {% endif %}
+  <form action="{{ url_for('batch_confirm', batch_id=batch.id) }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if request.args.get('automatic') == 'yes' %}<input type="hidden" name="automatic" value="yes">{% endif %}
+    {% if answer.asks %}<h2>Your decision</h2>
+    {% for row in answer.asks %}
+      <div class="decision"><p><strong>{{ row.word }}</strong> <small>{{ row.meaning }}</small><br>{{ row.result.ask }}</p>
+        <select name="choice-{{ row.locator }}" aria-label="What to do with {{ row.word }}"{% if not waiting %} disabled{% endif %}>
+        {% for choice in row.result.choices %}<option value="{{ choice }}"{% if choice == row.result.chosen %} selected{% endif %}>{{ labels[choice] }}</option>{% endfor %}</select></div>
+    {% endfor %}{% endif %}
+    {% if answer.known %}<details><summary>Left out ({{ answer.known|length }})</summary>
+      <ul class="plain">{% for row in answer.known %}<li>{{ row.word }} <small>{{ row.result.reason }}</small></li>{% endfor %}</ul></details>{% endif %}
+    {% if answer.similar %}<p><small>{{ words(answer.similar) }}: you decide on the first page whether these are duplicates.</small></p>{% endif %}
+    <details{% if waiting and not answer.asks %} open{% endif %}><summary>Everything that was read</summary>
+      {% for row in answer.rows %}<div class="read"><strong>{{ row.word }}</strong> {{ row.meaning }}<br>
+        <small>{{ row.image_prompt or ('No picture for this meaning' if row.image_prompt is defined else 'No picture description. The local AI writes one.') }}</small></div>{% endfor %}
+    </details>
+    {% if waiting %}<div class="row">{% if answer.rows %}<button>Import</button>{% endif %}<a class="button secondary" href="{{ url_for('index') }}">Cancel</a></div>
+    {% elif batch.state == 'partial' and answer.rows %}<div class="row"><a href="{{ url_for('encounters_page', batch=batch.id) }}">What happened to each word</a></div>{% endif %}
+  </form>
+{% endblock %}

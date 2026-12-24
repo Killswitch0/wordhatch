@@ -1,0 +1,397 @@
+#!/bin/sh
+# One command for everything. Run ./vocab help to see the choices.
+set -eu
+cd "$(dirname "$0")"
+
+APP=http://127.0.0.1:8787
+CLI="X-Vocabulary-Capture: cli"
+ASSISTANT_PID=models/assistant.pid
+ASSISTANTS=models/assistants
+PICTURE_PORT=7860
+PICTURES=http://127.0.0.1:$PICTURE_PORT/sdapi/v1/sd-models
+TEXT_MODEL=unsloth/Qwen3.5-9B-GGUF:UD-Q4_K_XL
+IMAGES=models/image
+ENGINE=$IMAGES/sd-server
+PICTURE_MODEL=$IMAGES/flux-2-klein-4b-Q4_K_M.gguf
+OLD_PICTURE_MODEL=$IMAGES/bonsai_image_4b-q8_0-q2_0.gguf
+HF=https://huggingface.co
+GITHUB=https://github.com
+
+# file | SHA-256 | megabytes | source
+FILES="models/kokoro-v1.0.onnx|beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a|326|$GITHUB/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx
+models/voices-v1.0.bin|bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d|29|$GITHUB/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
+$PICTURE_MODEL|0b25d143c8469b342bc5af3bce92b783bf6b0636d285f7b2f75e38af63af9a15|2604|$HF/unsloth/FLUX.2-klein-4B-GGUF/resolve/a09d5bb51ac4000ccd9643d10e9db3ed14200508/flux-2-klein-4b-Q4_K_M.gguf
+$IMAGES/qwen3-4b-ud-q2_k_xl.gguf|a09c9695db755e5f3896b20323f16eb79554be6ad4637ef9787245bc212b53d7|1696|$HF/unsloth/Qwen3-4B-GGUF/resolve/22c9fc8a8c7700b76a1789366280a6a5a1ad1120/Qwen3-4B-UD-Q2_K_XL.gguf
+$IMAGES/taef2.safetensors|701d31c0ecbef3b609fe236e2e3a65ffb17f3a94237acdd771e8ea3194df557a|11|$HF/madebyollin/taef2/resolve/bd244ebfe4398c84fbf312a2f1c868c676b500e3/taef2.safetensors"
+ENGINE_SUM=e88a3e36862cc8f8c20e68b94fa779b354f922ecaa59796ebffbea9598cead24
+ENGINE_LIBRARY=$IMAGES/libstable-diffusion.dylib
+ENGINE_LIBRARY_SUM=da2f58406f16276f6fe95c9be7a6c903869c671e69cc965e8235594e24e33a37
+ENGINE_ZIP_SUM=5c29133fd825abe38eb6056925bf39303934089e600e82925a3e6732915a03cf
+ENGINE_ZIP=$GITHUB/leejet/stable-diffusion.cpp/releases/download/master-1288-addada6/sd-master-addada6-bin-Darwin-macOS-26.7.3-arm64.zip
+
+fail() {
+    echo "Error: $*" >&2
+    exit 1
+}
+
+everyday() {
+    VOCAB_ANKI_MODE=write VOCAB_ANKI_MEDIA=enabled \
+        docker compose --env-file /dev/null -p vocab -f compose.yaml -f compose.kokoro.yaml "$@"
+}
+
+trial() {
+    VOCAB_ANKI_MODE=disabled VOCAB_ANKI_MEDIA=disabled \
+        docker compose --env-file /dev/null -p vocab-trial -f compose.yaml -f compose.kokoro.yaml -f compose.try.yaml "$@"
+}
+
+answers() {
+    curl -fs -m 2 -o /dev/null "$1"
+}
+
+wait_for() {
+    seconds=$1
+    shift
+    while [ "$seconds" -gt 0 ]; do
+        if "$@" >/dev/null 2>&1; then return 0; fi
+        sleep 1
+        seconds=$((seconds - 1))
+    done
+    return 1
+}
+
+matches() {
+    [ -f "$1" ] && [ "$(shasum -a 256 "$1" | cut -d ' ' -f 1)" = "$2" ]
+}
+
+need_docker() {
+    command -v docker >/dev/null ||
+        fail "Docker Desktop is missing. Install it from https://www.docker.com/products/docker-desktop, open it once and try again."
+    if ! docker info >/dev/null 2>&1; then
+        echo "Starting Docker"
+        open -a Docker || fail "Docker Desktop could not be opened."
+        wait_for 180 docker info || fail "Docker did not start. Open Docker Desktop, see what it says and try again."
+    fi
+}
+
+has_text_model() {
+    docker model list 2>/dev/null | grep -qi "$TEXT_MODEL"
+}
+
+has_local_ai() {
+    docker model list 2>/dev/null | tail -n +2 | grep -q .
+}
+
+installed() {
+    for name in claude codex; do
+        if command -v "$name" >/dev/null; then printf '%s ' "$name"; fi
+    done
+}
+
+# Without API keys, because the cards are written without them too.
+signed_in() {
+    case "$1" in
+    claude) set -- claude auth status ;;
+    codex) set -- codex login status ;;
+    esac
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u OPENAI_API_KEY -u CODEX_API_KEY \
+        perl -e 'alarm 20; exec @ARGV' "$@" </dev/null >/dev/null 2>&1
+}
+
+# Sets found to the assistants that can be used now, and says so.
+find_assistants() {
+    found=
+    for name in $(installed); do
+        if signed_in "$name"; then
+            found="$found$name "
+        else
+            echo "Note: $name is installed but not signed in. Run $name once in Terminal, then ./vocab again."
+        fi
+    done
+    case "$found" in
+    "claude codex ") echo "AI for the cards: Claude Code or Codex. You choose on the page." ;;
+    "claude ") echo "AI for the cards: Claude Code" ;;
+    "codex ") echo "AI for the cards: Codex" ;;
+    *)
+        if has_local_ai; then
+            echo "AI for the cards: the local AI on this Mac"
+        else
+            echo "No AI is connected, so meanings stay blank. You have two choices:"
+            echo "  Best cards: install Claude Code or Codex, sign in once, then run ./vocab again."
+            echo "  Without internet: run ./vocab setup offline (Qwen 9B, 7 GB)."
+        fi
+        ;;
+    esac
+}
+
+# Downloads get their real name only after the check, so a file that exists is complete.
+download() {
+    if ! matches "$1.part" "$2"; then
+        echo "Downloading $(basename "$1")"
+        curl -fL --retry 3 --progress-bar -C - -o "$1.part" "$3" ||
+            fail "The download stopped. Check your connection and run ./vocab setup again. It continues where it stopped."
+        matches "$1.part" "$2" || { rm -f "$1.part"; fail "$(basename "$1") arrived damaged. Run ./vocab setup again."; }
+    fi
+    mv "$1.part" "$1"
+}
+
+setup() {
+    offline=${1:-}
+    case "$offline" in "" | offline) ;; *) fail "Use ./vocab setup or ./vocab setup offline" ;; esac
+    [ "$(uname -sm)" = "Darwin arm64" ] || fail "This setup is for Macs with an Apple chip."
+    need_docker
+    find_assistants
+    # The only question, and only if nothing could write the cards. Scripts get the small setup.
+    if [ -z "$found$offline" ] && [ -t 0 ] && ! has_local_ai; then
+        printf 'Install Qwen 9B now? [y/N] '
+        read -r reply || reply=
+        case "$reply" in [yY]*) offline=offline ;; esac
+    fi
+    if [ -n "$offline" ] && has_text_model; then
+        echo "Qwen 9B is already installed."
+        offline=
+    fi
+    if [ -n "$offline" ] && ! docker model status >/dev/null 2>&1; then
+        fail "Qwen needs Docker Model Runner. Turn it on with: docker desktop enable model-runner. Then run ./vocab setup offline again."
+    fi
+    mkdir -p "$IMAGES"
+    echo "Checking voice and picture files"
+    missing=
+    space=2000
+    for entry in $FILES; do
+        IFS='|' read -r file sum size url <<END
+$entry
+END
+        matches "$file" "$sum" || { missing="$missing $entry"; space=$((space + size)); }
+    done
+    [ -z "$offline" ] || space=$((space + 7000))
+    free=$(df -m . | awk 'NR == 2 { print $4 }')
+    [ "$free" -ge "$space" ] ||
+        fail "Not enough space: $((space / 1000 + 1)) GB needed, $((free / 1000)) GB free. Free up some space and run ./vocab setup again."
+    for entry in $missing; do
+        IFS='|' read -r file sum size url <<END
+$entry
+END
+        download "$file" "$sum" "$url"
+    done
+    if ! matches "$ENGINE" "$ENGINE_SUM" || ! matches "$ENGINE_LIBRARY" "$ENGINE_LIBRARY_SUM"; then
+        download "$IMAGES/engine.zip" "$ENGINE_ZIP_SUM" "$ENGINE_ZIP"
+        unzip -oqj "$IMAGES/engine.zip" '*sd-server' '*libstable-diffusion.dylib' -d "$IMAGES" ||
+            fail "The picture engine could not be unpacked."
+        rm -f "$IMAGES/engine.zip"
+        chmod +x "$ENGINE"
+    fi
+    if [ -n "$offline" ]; then
+        echo "Downloading Qwen 9B"
+        docker model pull "hf.co/$TEXT_MODEL" ||
+            fail "Qwen could not be downloaded. Check that Docker Model Runner is on in Docker Desktop and run ./vocab setup offline again."
+        [ -z "$found" ] || echo "To use Qwen instead of Claude or Codex, choose Local AI in Settings."
+    fi
+    echo "Building the app"
+    everyday build -q >/dev/null && trial build -q >/dev/null || fail "The app could not be built. The reason is shown above."
+    echo "Ready. Start the app with ./vocab or test it with ./vocab try"
+}
+
+check_files() {
+    # An earlier setup has the smaller model. It keeps working until setup is run again.
+    if [ ! -f "$PICTURE_MODEL" ] && [ -f "$OLD_PICTURE_MODEL" ]; then
+        echo "Note: using the earlier picture model. ./vocab setup installs the better one."
+        FILES=$(echo "$FILES" | grep -vF "$PICTURE_MODEL|")
+        PICTURE_MODEL=$OLD_PICTURE_MODEL
+    fi
+    for entry in $FILES "$ENGINE|" "$ENGINE_LIBRARY|"; do
+        [ -f "${entry%%|*}" ] || fail "$(basename "${entry%%|*}") is missing. Run ./vocab setup once."
+    done
+}
+
+# Docker cannot use the Mac's graphics chip for pictures, so this part runs on the Mac.
+# It listens on this Mac only and frees its memory after a minute without work.
+start_pictures() {
+    answers "$PICTURES" && return
+    echo "Starting the picture engine"
+    nohup "$ENGINE" --diffusion-model "$PICTURE_MODEL" --llm "$IMAGES/qwen3-4b-ud-q2_k_xl.gguf" \
+        --tae "$IMAGES/taef2.safetensors" --mmap --weight-residency-ttl 60 \
+        --listen-ip 127.0.0.1 --listen-port "$PICTURE_PORT" --cors-origins "http://host.docker.internal:$PICTURE_PORT" \
+        >"$IMAGES/server.log" 2>&1 &
+    wait_for 20 answers "$PICTURES" ||
+        echo "Note: the picture engine did not start, so cards get no pictures. The reason is in $IMAGES/server.log"
+}
+
+# The everyday app and a trial use the same address, so only one can run.
+stop_apps() {
+    docker ps --filter publish=8787 --format '{{.ID}} {{.Label "com.docker.compose.project"}}' |
+        while read -r id project; do
+            case "$project" in
+                "$1") ;;
+                vocab*)
+                    echo "Stopping the running copy of the app ($project)"
+                    docker stop -t 60 "$id" >/dev/null
+                    ;;
+            esac
+        done
+}
+
+# Holds off idle sleep only while the app says that it is working. Nothing is changed in System Settings.
+stay_awake() {
+    answers "$APP/health" || fail "The app is not running. Start it with ./vocab"
+    echo "Keeping the Mac awake until the work is done. Leave this window open and the lid up. Ctrl-C ends it."
+    # Five quiet checks in a row, so a short pause between two steps does not end it.
+    caffeinate -i sh -c '
+        quiet=0
+        while [ "$quiet" -lt 5 ]; do
+            if [ "$(curl -fs -m 5 "$1/awake")" = yes ]; then quiet=0; else quiet=$((quiet + 1)); fi
+            sleep "$2"
+        done' awake "$APP" "${VOCAB_AWAKE_SECONDS:-30}"
+    echo "The work is done or waiting for you. The Mac may sleep again."
+}
+
+stop_pictures() {
+    for pid in $(lsof -nP -t -iTCP:"$PICTURE_PORT" -sTCP:LISTEN); do
+        case "$(ps -o comm= -p "$pid")" in
+            *sd-server) kill "$pid" ;;
+        esac
+    done
+}
+
+# Claude Code or Codex uses its own login on this Mac, never an API key. It gets text on stdin and prints text.
+# It has no working tools and starts in an empty folder, so words in a list cannot make it read files or run anything.
+# Several requests at once make a long list much faster. The app gives every writer different words.
+ask_assistants() {
+    list=$PWD/$ASSISTANTS writers=
+    trap 'kill $writers 2>/dev/null; exit 0' TERM INT
+    for writer in 1 2 3; do
+        write_cards "$writer" &
+        writers="$writers $!"
+    done
+    wait
+}
+
+write_cards() {
+    writer=$1 work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    trap 'exit 0' TERM INT
+    cd "$work"
+    unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN OPENAI_API_KEY CODEX_API_KEY
+    while :; do
+        work_order=$(curl -fs -m 30 -X POST -H "$CLI" -H "X-Vocabulary-Worker: $writer" -H "X-Vocabulary-Assistants: $(cat "$list")" -o request \
+            -w '%header{x-vocabulary-request} %header{x-vocabulary-assistant}' "$APP/describe/next") || work_order=
+        id=${work_order% *} name=${work_order#* }
+        case "$name" in
+        claude)
+            set -- claude -p --safe-mode --tools "" --no-session-persistence \
+                --system-prompt "Do exactly what the message asks. Answer with the JSON only."
+            ;;
+        codex)
+            set -- codex exec --ephemeral --ignore-user-config --ignore-rules --skip-git-repo-check \
+                --sandbox read-only --web-search disabled --no-subagents --color never
+            for tool in shell_tool unified_exec code_mode_host view_image image_generation goals sleep_tool apps \
+                plugins hooks browser_use computer_use in_app_browser; do
+                set -- "$@" --disable "$tool"
+            done
+            set -- "$@" -
+            ;;
+        *)
+            sleep 5
+            continue
+            ;;
+        esac
+        code=0
+        perl -e 'alarm 900; exec @ARGV' "$@" <request >answer 2>errors || code=$?
+        result=answer
+        if [ "$code" -ne 0 ] || [ ! -s answer ]; then
+            result=failed
+            # Codex repeats the whole request among its messages. Only the last line says what went wrong.
+            if [ "$code" -eq 142 ]; then echo "It took longer than 15 minutes." >answer; fi
+            [ -s answer ] || tail -n 1 errors >answer
+        fi
+        # The app may be restarting. An answer that never arrives is asked for again.
+        curl -fs -m 60 --retry 20 --retry-delay 3 --retry-connrefused -o /dev/null -H "$CLI" \
+            -H "Content-Type: text/plain" --data-binary @answer "$APP/describe/$id/$result" || sleep 5
+    done
+}
+
+assistants_run() {
+    [ -f "$ASSISTANT_PID" ] && ps -o command= -p "$(cat "$ASSISTANT_PID")" 2>/dev/null | grep -q 'vocab ask-assistants'
+}
+
+# The app hears what is connected before the page opens. The loop reads the same list, so a later login counts too.
+start_assistants() {
+    find_assistants
+    echo "$found" >"$ASSISTANTS"
+    curl -fs -m 10 -o /dev/null -X POST -H "$CLI" -H "X-Vocabulary-Assistants: $found" "$APP/describe/assistants" ||
+        echo "Note: the app did not answer. Reload the page in a moment."
+    if [ -z "$found" ]; then
+        stop_assistants
+        return
+    fi
+    if assistants_run; then return; fi
+    nohup ./vocab ask-assistants >/dev/null 2>&1 &
+    echo $! >"$ASSISTANT_PID"
+}
+
+stop_assistants() {
+    if assistants_run; then
+        pid=$(cat "$ASSISTANT_PID")
+        writers=$(pgrep -P "$pid" | paste -s -d , -)
+        kill "$pid" $(pgrep -P "$pid") $(pgrep -P "${writers:-$pid}") 2>/dev/null || true
+    fi
+    rm -f "$ASSISTANT_PID"
+}
+
+start() {
+    kind=$1 project=$2
+    shift 2
+    need_docker
+    check_files
+    stop_apps "$project"
+    start_pictures
+    echo "Starting the app"
+    "$kind" build -q >/dev/null || {
+        docker image inspect "$project-app" >/dev/null 2>&1 || fail "The app could not be built. The reason is shown above."
+        echo "Note: the app could not be rebuilt, so the last version is used."
+    }
+    "$kind" up -d --no-build "$@" >/dev/null 2>&1 || "$kind" up -d --no-build "$@" ||
+        fail "The app did not start. If the port is in use, see what uses it: lsof -i :8787"
+    wait_for 60 answers "$APP/health" || fail "The app does not answer. See why: docker logs $project-app-1"
+    start_assistants
+}
+
+case "${1:-start}" in
+setup)
+    setup "${2:-}"
+    ;;
+start)
+    start everyday vocab
+    open "$APP"
+    echo "Open at $APP. Stop with ./vocab stop"
+    ;;
+try)
+    shift
+    [ $# -gt 0 ] || set -- fragile lonely whisper
+    start trial vocab-trial --force-recreate
+    printf '%s\n' "$@" | trial exec -T app python -m vocab.cli capture --language en >/dev/null ||
+        fail "The words could not be added. Paste them on the page instead: $APP"
+    open "$APP"
+    echo "Trial with $# words at $APP. Anki is off, and everything here is forgotten when you stop."
+    ;;
+ask-assistants)
+    ask_assistants
+    ;;
+stop)
+    stop_assistants
+    if docker info >/dev/null 2>&1; then stop_apps ""; fi
+    stop_pictures
+    echo "Stopped"
+    ;;
+awake)
+    stay_awake
+    ;;
+*)
+    echo "./vocab              start the app and open it"
+    echo "./vocab try [words]  test cards with Anki off and nothing saved"
+    echo "./vocab awake        keep this Mac awake until the current work is done"
+    echo "./vocab stop         stop everything"
+    echo "./vocab setup        first-time setup, safe to repeat"
+    echo "./vocab setup offline  also install Qwen 9B, a local AI for use without internet"
+    [ "$1" = help ] || exit 1
+    ;;
+esac

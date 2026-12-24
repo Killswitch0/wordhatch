@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Review encounter · Wordhatch{% endblock %}
+{% block main %}
+  <h1>Fix or decide</h1>
+  <article><pre>{{ row.raw_form }}</pre><p>{{ row.decision.reason }}</p>
+    <small>{{ row.locator }} · {{ row.encountered_at|utc }} · {{ row.state }}</small>
+    <p><a data-return-to-list href="{{ url_for('encounters_page', batch=row.batch_id, _anchor='occurrence-row-' ~ row.id) }}">Other words from this paste</a> · <a href="{{ url_for('batch_preview', batch_id=row.batch_id) }}">Original text</a></p>
+    {% if row.term_id %}<p><a href="{{ url_for('term_page', term_id=row.term_id) }}">Everything about this word</a></p>{% endif %}
+    {% if row.context %}<dl>{% for key,value in row.context.items() if key != 'context_edits' %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>{% endif %}
+    {% if row.context.context_edits %}<details><summary>Earlier source context</summary>{% for edit in row.context.context_edits %}<p>{{ edit.at|utc }}</p><dl>{% for key,value in edit.previous.items() %}<dt>{{ key }}</dt><dd>{{ value or 'Empty' }}</dd>{% endfor %}</dl>{% endfor %}</details>{% endif %}
+    {% if row.decision.resolution %}<p>{{ row.decision.resolution.action }}{% if row.decision.resolution.reason %} · {{ row.decision.resolution.reason }}{% endif %}</p>{% endif %}
+  </article>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if row.state != 'superseded' %}
+  <details{% if submitted_context is defined %} open{% endif %}>
+    <summary>Where you met this word</summary>
+    <form action="{{ url_for('occurrence_context', occurrence_id=row.id) }}" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="context_version" value="{{ row.context_version }}">
+      {% set fields = submitted_context if submitted_context is defined else row.context %}
+      {% for key,label in [('sentence','Sentence'),('title','Source title'),('url','Source URL'),('date','Source date'),('notes','Notes')] %}
+        <label for="context-{{ key }}">{{ label }}</label>
+        {% if key in ['sentence','notes'] %}<textarea id="context-{{ key }}" name="{{ key }}" rows="3" maxlength="32768">{{ fields.get(key,'') }}</textarea>
+        {% else %}<input id="context-{{ key }}" name="{{ key }}" value="{{ fields.get(key,'') }}" maxlength="32768">{% endif %}
+      {% endfor %}
+      <p><small>Use the card editor to change prepared fields.</small></p>
+      <button>Save</button>
+    </form>
+  </details>
+  <form action="{{ url_for('occurrence_resolve', occurrence_id=row.id) }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for match in row.matches %}<input type="hidden" name="acknowledged" value="{{ match.id }}">{% endfor %}
+    <label for="corrected">Correct spelling</label>
+    <input id="corrected" name="corrected" value="{{ row.context.corrected_form or '' }}">
+    {% if row.matches %}<label for="match_id">Same word as</label>
+      <select id="match_id" name="match_id">{% for match in row.matches %}<option value="{{ match.id }}">{{ match.display }} · {{ match.language }}</option>{% endfor %}</select>
+    {% endif %}
+    <label for="reason">Note</label>
+    <input id="reason" name="reason" maxlength="1000" value="Checked by me">
+    <div class="actions"><button name="action" value="correct">Save spelling</button>
+    {% if row.matches %}<button name="action" value="link">It's the same word</button>{% endif %}
+    <button class="secondary" name="action" value="keep">Keep as its own word</button>
+    <button class="secondary" name="action" value="skip">Skip</button></div>
+  </form>
+  {% endif %}
+{% endblock %}

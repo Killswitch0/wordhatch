@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Export · Wordhatch{% endblock %}
+{% block main %}
+  <p><a href="{{ url_for('settings') }}">← Settings</a></p>
+  <h1>Anki delivery log</h1>
+  {% if not enabled %}<p class="empty">Live integration is disabled. Prepare and approve vocabulary locally.</p>
+  {% elif not writes %}<p class="empty">Read-only connection. Mutations are disabled.</p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if outcomes %}<article role="status">{% for draft,identifier,message in outcomes %}
+    <p>Draft {{ draft }} · {{ message or ('Intent ' ~ identifier ~ ' prepared') }}</p>{% endfor %}
+    {% for group_id in groups %}<p><a href="{{ url_for('exports_page', group=group_id) }}">Review prepared group {{ loop.index }}</a></p>{% endfor %}
+  </article>{% endif %}
+  {% if restore %}
+  <form action="{{ url_for('export_restore_review') }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>Restored data requires a complete fresh scan and review of earlier delivery outcomes. Existing uncertain intents remain protected.</p>
+    {% if enabled %}<button>Refresh and acknowledge restored data</button>{% endif %}
+  </form>
+  {% endif %}
+  {% if progress %}
+    <article><p role="status" id="delivery-progress" data-active="{{ 'yes' if progress.active else 'no' }}">{{ progress.confirmed }} confirmed · {{ progress.ready }} ready · {{ progress.sending }} sending · {{ progress.blocked }} blocked · {{ progress.uncertain }} uncertain · {{ progress.cancelled }} cancelled · {{ progress.rejected }} rejected · {{ progress.total }} selected</p>
+      {% if progress.error %}<p class="error">{{ progress.error }}</p>{% endif %}
+      {% if progress.active %}
+      <form class="inline" action="{{ url_for('export_stop') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Stop after current</button></form>
+      {% endif %}
+    </article>
+  {% endif %}
+  <nav class="filters" aria-label="Delivery filters">
+    {% for value,label in [('all','All'),('ready','Ready'),('recovery','Needs recovery'),('confirmed','Confirmed'),('closed','Cancelled or rejected')] %}
+      <a href="{{ url_for('exports_page', group=group, state=value) }}"{% if value == delivery_filter %} aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <h2>Waiting to be sent</h2>
+  <form id="delivery-selection" action="{{ url_for('export_start') }}" method="post">
+    {# Enter presses the first submit button. A disabled one keeps it from acting on selected cards. #}
+    <button disabled hidden></button>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if group and ready_count and delivery_filter in ['all','ready'] %}<input type="hidden" name="group" value="{{ group }}"><input type="hidden" name="ready_count" value="{{ ready_count }}">
+      <label><input type="checkbox" name="scope" value="group"> Send all {{ ready_count }} waiting cards in this group</label>
+    {% endif %}
+    {% for item in deliveries if item.state == 'ready' %}
+      <article>
+        <label><input type="checkbox" name="delivery" value="{{ item.id }}"> Draft {{ item.draft_id }} · revision {{ item.revision }}</label>
+        <p>Profile {{ item.snapshot.profile }} · {{ item.snapshot.deck.name }} · {{ item.snapshot.note_type.name }}{% if item.snapshot.purpose %} · {{ item.snapshot.purpose }}{% endif %}</p>
+        <small><a href="{{ url_for('exports_page', group=item.group_id) }}">View group</a></small>
+        {% if item.snapshot.reason %}<p>Exception: {{ item.snapshot.reason }}</p>{% endif %}
+        {% if item.snapshot.note_resolutions %}<p>{{ item.snapshot.note_resolutions|length }} reviewed Anki note resolutions · <a href="{{ url_for('anki_settings') }}">Inspect coverage</a></p>{% endif %}
+        <dl>{% for field,value in item.snapshot.payload.fields.items() %}<dt>{{ field }}</dt><dd><pre>{{ value }}</pre></dd>{% endfor %}</dl>
+        <small>Tags {{ item.snapshot.payload.tags|join(', ') }} · Duplicate override {{ 'allowed for this purpose' if item.snapshot.payload.duplicates.allow else 'off' }}</small>
+      </article>
+    {% else %}<p>Nothing is waiting.</p>{% endfor %}
+    {% if writes %}<label class="check"><input type="checkbox" name="confirm_decks" value="yes" required> Yes, add the ticked cards to the profile and deck shown on each one, also when I already use that deck</label>
+    <button>Send ticked cards</button>{% endif %}
+  </form>
+  <h2>History and recovery</h2>
+  {% for item in deliveries %}
+    <article><strong>Draft {{ item.draft_id }} · {{ item.state }}</strong>
+      {% if item.state == 'uncertain' and item.attempts and item.attempts[-1].event == 'dismissed from active review' %}<span class="badge">Dismissed · still uncertain</span>{% endif %}
+      <p>Profile {{ item.snapshot.profile }} · {{ item.snapshot.deck.name }} · {{ item.snapshot.purpose or 'Default purpose' }}</p>
+      {% if item.remote_note_id %}<p>Confirmed note {{ item.remote_note_id }} · {{ item.confirmed_at|utc }}</p>{% endif %}
+      {% if item.attempts and item.attempts[-1].event in ['profile mismatch', 'source mismatch'] and item.attempts[-1].reason %}<p class="error" role="alert">{{ item.attempts[-1].reason }}</p>{% endif %}
+      {% if item.attempts %}<details><summary>Attempts and evidence</summary>{% for attempt in item.attempts %}<p>{{ attempt.at }} · {{ attempt.event }}{% if attempt.code is defined %} · Code {{ attempt.code }}{% endif %}{% if attempt.reason %} · {{ attempt.reason }}{% endif %}</p>{% endfor %}</details>{% endif %}
+      {% if item.state in ['ready','sending','uncertain'] %}
+      <form class="inline" action="{{ url_for('export_resolve', delivery_id=item.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if item.state == 'ready' %}<button class="secondary" name="action" value="cancel">Cancel</button>
+        {% else %}{% if enabled %}<button name="action" value="reconcile">Check in Anki</button>{% endif %}
+          {% if item.state == 'uncertain' and (not item.attempts or item.attempts[-1].event != 'dismissed from active review') %}<button name="action" value="dismiss" class="secondary">Stop reminding me</button>{% endif %}{% endif %}
+      </form>
+      {% endif %}
+      {% if item.state == 'uncertain' and enabled %}
+      <form action="{{ url_for('export_resolve', delivery_id=item.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Reason for confirming noncreation<input name="reason" required maxlength="2000"></label>
+        <small>Wait 10 minutes after possible dispatch. A fresh read must show no marker or new matching note.</small>
+        <button name="action" value="noncreation" class="secondary">Confirm note was never created</button>
+      </form>
+      {% endif %}
+    </article>
+  {% else %}<p>No export history.</p>{% endfor %}
+  <div class="actions">
+    {% if group %}<a href="{{ url_for('exports_page') }}">All groups</a>{% endif %}
+    {% if page_number %}<a href="{{ url_for('exports_page', group=group, state=delivery_filter, page=page_number-1) }}">Previous</a>{% endif %}
+    {% if more %}<a href="{{ url_for('exports_page', group=group, state=delivery_filter, page=page_number+1) }}">Next</a>{% endif %}
+  </div>
+  <h2>New Anki deck</h2>
+  {% if enabled %}
+  <form action="{{ url_for('deck_prepare') }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><label for="name">Deck path</label>
+    <input id="name" name="name" placeholder="Reading::2026" required maxlength="255"><button>Preview deck path</button>
+  </form>
+  {% endif %}
+  {% for item in deck_requests %}
+    <article><strong>{{ item.name }} · {{ item.state }}</strong>
+      {% for part in item.snapshot.paths %}<p>{{ part.path }} · {{ 'existing' if part.id else 'new path' }}</p>{% endfor %}
+      {% if item.deck_id %}<p>Observed deck {{ item.deck_id }}</p>{% endif %}
+      {% if item.attempts and item.attempts[-1].event in ['profile mismatch', 'source mismatch'] and item.attempts[-1].reason %}<p class="error" role="alert">{{ item.attempts[-1].reason }}</p>{% endif %}
+      {% if item.attempts %}<details><summary>Deck creation evidence</summary>{% for attempt in item.attempts %}<p>{{ attempt.at }} · {{ attempt.event }}{% if attempt.deck_id %} · Deck {{ attempt.deck_id }}{% endif %}{% if attempt.reason %} · {{ attempt.reason }}{% endif %}</p>{% endfor %}</details>{% endif %}
+      <form class="inline" action="{{ url_for('deck_resolve', identifier=item.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if item.state == 'ready' %}{% if writes %}<button name="action" value="create">Create this deck path</button>{% endif %}
+          <button class="secondary" name="action" value="cancel">Cancel</button>
+        {% elif item.state in ['sending','uncertain'] and enabled %}<button name="action" value="reconcile">Reconcile deck</button>{% endif %}
+      </form>
+      {% if item.state == 'uncertain' and enabled %}
+      <form action="{{ url_for('deck_resolve', identifier=item.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>Reason for confirming noncreation<input name="reason" required maxlength="2000"></label>
+        <small>Wait 10 minutes after possible dispatch. The deck path must be absent.</small>
+        <button name="action" value="noncreation" class="secondary">Confirm deck was never created</button>
+      </form>
+      {% endif %}
+    </article>
+  {% endfor %}
+{% endblock %}

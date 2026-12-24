@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Wordhatch{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='icon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='inbox.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body class="{% block look %}{% endblock %}">
+  <header>
+    <a class="brand" href="{{ url_for('index') }}">Wordhatch</a>
+    <nav aria-label="Main">
+      {% for endpoint,label in [('index','Add words'),('registry_page','Library'),('settings','Settings')] %}
+      <a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </header>
+  <main>
+{% block main %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Automatic export' if plan.batch else 'Add to Anki' }} · Wordhatch{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='send.js') }}" defer></script>{% endblock %}
+{% block main %}
+    {% set count = plan.cards|length %}
+    {% set cards = count ~ (' card' if count == 1 else ' cards') %}
+    {% if plan.batch %}{% set cards = 'finished cards' %}{% endif %}
+    {% set existing = chosen.get('destination') == 'existing' %}
+    <p><a href="{{ url_for('index') }}">← Back to your cards</a></p>
+    {% if plan.batch %}
+    <h1>Add the finished cards automatically</h1>
+    <p>Your words are saved and their cards are being made. Confirm once where they go, and nothing more is needed.</p>
+    {% else %}
+    <h1>Add {{ cards }} to Anki</h1>
+    {% endif %}
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form action="{{ url_for('automatic_start', batch_id=plan.batch) if plan.batch else url_for('send_cards') }}" method="post" id="confirm-send">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="plan" value="{{ plan.fingerprint }}">
+      {% for card in plan.cards %}<input type="hidden" name="selected" value="{{ card.id }}:{{ card.revision }}">{% endfor %}
+      <dl class="facts">
+        <dt>Anki profile</dt><dd><strong>{{ plan.profile }}</strong> <small>open now</small></dd>
+        {% if plan.batch %}
+        <dt>Words in this paste</dt><dd><strong>{{ plan.words }}</strong> <small>Duplicates are left out. Cards with a missing part stay here.{% if plan.no_pictures %} The picture engine is not running, so these cards get no pictures.{% endif %}</small></dd>
+        {% else %}
+        <dt>Cards to add</dt><dd><strong>{{ count }}</strong> <small>{{ plan.cards[:8]|map(attribute='word')|join(', ') }}{% if count > 8 %} and {{ count - 8 }} more{% endif %}</small></dd>
+        <dt>Duplicates left out</dt><dd><strong>{{ plan.duplicates }}</strong> <small>from the same pastes, checked {{ plan.checked|ago }}. Anki is checked again before adding.</small></dd>
+        {% endif %}
+        <dt>Note type</dt><dd>{% for type in plan.note_types %}<strong>{{ type.name }}</strong> <small>template {{ type.templates|join(', ') }}{% if plan.note_types|length > 1 %} · {{ type.count }}{% endif %}</small>{% if not loop.last %}<br>{% endif %}{% endfor %}
+          {% if plan.several %}<br><small>This note type can make several Anki cards from each one here.</small>{% endif %}</dd>
+      </dl>
+      {% if plan.problems %}<p class="warn">Staying here: {% for problem in plan.problems[:5] %}<strong>{{ problem.word }}</strong> ({{ problem.reason }}){% if not loop.last %} {% endif %}{% endfor %}{% if plan.problems|length > 5 %} and {{ plan.problems|length - 5 }} more{% endif %}</p>{% endif %}
+      <fieldset><legend>Where should they go?</legend>
+        <label class="check"><input type="radio" name="destination" value="new"{% if not existing %} checked{% endif %}> A new deck</label>
+        <div id="new-deck">
+          <input name="deck_name" aria-label="Name of the new deck" maxlength="255" autocomplete="off" value="{{ chosen.get('deck_name') or plan.suggested }}">
+          <small>The app creates it {{ 'when the cards are finished' if plan.batch else 'now' }}. Your other decks stay as they are.</small>
+        </div>
+        <label class="check"><input type="radio" name="destination" value="existing"{% if existing %} checked{% endif %}> A deck I already have</label>
+        <div id="existing-deck">
+          <select name="deck_id" aria-label="Existing deck"><option value="">Choose a deck</option>
+            {% for title,group in [('Made by this app', plan.decks|selectattr('made_here')|list), ('Your other decks', plan.decks|rejectattr('made_here')|list)] if group %}<optgroup label="{{ title }}">{% for deck in group %}<option value="{{ deck.id }}" data-name="{{ deck.name }}"{% if existing and chosen.get('deck_id') == deck.id %} selected{% endif %}>{{ deck.name }}</option>{% endfor %}</optgroup>{% endfor %}
+          </select>
+          <label class="check"><input type="checkbox" name="confirm_existing" value="yes"> Yes, mix these cards into this existing deck</label>
+        </div>
+      </fieldset>
+      <div class="row"><button id="confirm-button" data-cards="{{ cards }}">Add {{ cards }}</button><a href="{{ url_for('index') }}">{{ 'No, I will add them myself' if plan.batch else 'Cancel' }}</a></div>
+      {% if plan.batch %}<p><small>This is for this paste only. If the profile, the deck or the note type changes, nothing is added and your cards wait here. Keep Anki open. To keep the Mac awake overnight, plug it in, leave the lid open and run <code>./vocab awake</code> in Terminal.</small></p>{% endif %}
+      <p><small>Only new notes are added. Existing notes, reviews, decks, templates and media files are not changed.</small></p>
+    </form>
+{% endblock %}

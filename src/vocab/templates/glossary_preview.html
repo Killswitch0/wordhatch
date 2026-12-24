@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Glossary fill preview · Wordhatch{% endblock %}
+{% block main %}
+  <h1>Glossary fill preview</h1>
+  <p>{{ proposal_count }} unique blank answers · {{ skipped_count }} skipped</p>
+  <p>Apply these exact local glossary matches, then review the prepared cards before approving them.</p>
+  {% for proposal in proposals %}<article><strong>{{ proposal.term }}</strong>
+    <small>{{ proposal.source }}</small>
+    {% for field,value in proposal.fields.items() %}<p>{{ field|capitalize }} · {{ value }}</p>{% endfor %}
+  </article>{% endfor %}
+  {% if proposal_count > proposals|length %}<p>Showing the first {{ proposals|length }} of {{ proposal_count }} proposed fills.</p>{% endif %}
+  {% if proposal_count %}<form action="{{ url_for('glossary_fill') }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="proposals" value="{{ payload }}">
+    <input type="hidden" name="state" value="{{ state }}"><input type="hidden" name="batch" value="{{ batch_id or '' }}">
+    <input type="hidden" name="include_example" value="{{ 'yes' if include_example else '' }}">
+    <button>Fill {{ proposal_count }} draft answers</button>
+  </form>{% endif %}
+  {% if skipped %}<h2>Skipped drafts</h2>
+  {% for draft_id,reason in skipped %}<p><a href="{{ url_for('editor_page', draft_id=draft_id, batch=batch_id) }}">Draft {{ draft_id }}</a> · {{ reason }}</p>{% endfor %}
+  {% if skipped_count > skipped|length %}<p>Showing the first {{ skipped|length }} of {{ skipped_count }} skipped drafts.</p>{% endif %}
+  {% endif %}
+{% endblock %}

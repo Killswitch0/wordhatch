@@ -1,0 +1,9 @@
+# Explicit lightweight local speech option. The base image stays model-free.
+services:
+  app:
+    build:
+      target: runtime-espeak
+    environment:
+      VOCAB_ESPEAK_VOICE: "${VOCAB_ESPEAK_VOICE:-en-us}"
+      VOCAB_ESPEAK_LANGUAGE: "${VOCAB_ESPEAK_LANGUAGE:-en}"
+      VOCAB_PIPER_MODEL: ""

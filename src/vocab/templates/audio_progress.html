@@ -1,0 +1,12 @@
+{% if audio_progress and (audio_progress.active or audio_progress.error or audio_progress.not_tried) %}
+<article>
+  <p id="audio-progress" role="status" data-active="{{ 'yes' if audio_progress.active else 'no' }}">
+    {{ audio_progress.completed }} of {{ audio_progress.total }} recordings done.
+    {% if audio_progress.error %} {{ audio_progress.error }}{% endif %}
+    {% if audio_progress.not_tried %} {{ audio_progress.not_tried }} not tried.{% endif %}
+  </p>
+  {% if audio_progress.active %}
+  <form class="inline" action="{{ url_for('audio_stop') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Stop</button></form>
+  {% endif %}
+</article>
+{% endif %}

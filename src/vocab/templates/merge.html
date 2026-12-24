@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Merge vocabulary · Wordhatch{% endblock %}
+{% block main %}
+  <h1>Merge {{ source.display }}</h1>
+  {% if preview is defined %}
+    <article><p>Keep <strong>{{ preview.target.display }}</strong> as the canonical identity. The source spelling will redirect to it.</p>
+      <p>{{ preview.drafts|length }} open drafts · {{ preview.observations|length }} observation intervals · {{ preview.receipts|length }} confirmed receipts preserved.</p>
+      {% if preview.target.ignored_at %}<p>The target is ignored. Its ignore state will apply to future encounters of both forms.</p>{% endif %}
+      {% if preview.conflicts %}<p class="error">Conflicting open purposes: {% for purpose in preview.conflicts %}{{ purpose or 'Default purpose' }}{% if not loop.last %}, {% endif %}{% endfor %}. Reject one draft of each pair before merging.</p>
+      {% for draft in preview.drafts if draft.purpose in preview.conflicts %}<p><a href="{{ url_for('editor_page', draft_id=draft.id) }}">{{ preview.source.display if draft.term_id == preview.source.id else preview.target.display }}</a> · {{ draft.purpose or 'Default purpose' }}</p>{% endfor %}{% endif %}
+    </article>
+    {% if not preview.conflicts %}
+    <form action="{{ url_for('merge_apply', term_id=source.id) }}" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="target_id" value="{{ preview.target.id }}"><input type="hidden" name="fingerprint" value="{{ preview.fingerprint }}">
+      <label for="reason">Reason this is one vocabulary identity</label><textarea id="reason" name="reason" required maxlength="1000" rows="3"></textarea>
+      <button>Merge identities</button>
+    </form>
+    {% endif %}
+    <p><a href="{{ url_for('merge_page', term_id=source.id) }}">Choose another target</a></p>
+  {% else %}
+    <form action="{{ url_for('merge_page', term_id=source.id) }}" method="get">
+      <label for="q">Find the vocabulary to keep</label><input id="q" name="q" value="{{ query }}"><button>Search</button>
+    </form>
+    {% for term in candidates %}
+      <article class="entry"><div><strong>{{ term.display }}</strong><p>{{ term.encounters }} encounters · {{ term.pending }} open drafts</p></div>
+      <form class="inline" action="{{ url_for('merge_preview', term_id=source.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="target_id" value="{{ term.id }}"><button>Preview merge</button>
+      </form></article>
+    {% else %}<p>No matching term in the same language.</p>{% endfor %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Settings · Wordhatch{% endblock %}
+{% block main %}
+    <h1>Settings</h1>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <section class="panel">
+      <h2>Anki</h2>
+      {% if anki.state == 'off' %}<p>Not connected. The app was started without Anki.</p>{% if anki_error %}<p class="error">{{ anki_error }}</p>{% endif %}
+      {% elif anki.state == 'setup' %}<p>Not connected yet.</p>
+      {% else %}<p>{{ {'connected': 'Connected to profile', 'offline': 'Anki is not answering. Last profile'}.get(anki.profile, 'Profile') }} <strong>{{ anki.binding.profile }}</strong>. {{ anki.text }}.</p>
+        {% if anki.profile == 'other' %}<p>Anki has the profile <strong>{{ anki.open }}</strong> open.</p>{% endif %}
+        {% if destination.note_type %}<p>New cards use the note type <strong>{{ destination.note_type.name }}</strong>. You choose the deck each time you add cards.</p>{% endif %}
+        {% if not writes %}<p><small>Read-only: the app can check for duplicates but can't add cards.</small></p>
+        {% elif not media_allowed %}<p><small>Sending audio and pictures is off, so new audio isn't recorded.</small></p>{% endif %}
+      {% endif %}
+      {% if anki.state != 'off' %}<p><a class="button secondary" href="{{ url_for('anki_settings') }}">{{ 'Connect Anki' if anki.state == 'setup' else 'Anki setup' }}</a></p>{% endif %}
+    </section>
+    <form class="panel" action="{{ url_for('settings_save') }}" method="post">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <h2>New cards</h2>
+      <label for="writer">Meanings and picture descriptions come from</label>
+      <select id="writer" name="writer">
+        {% for value, name in assistants.items() %}<option value="{{ value }}"{% if value == writer %} selected{% endif %}>{{ name }}{{ '' if value in connected else ' (not connected)' }}</option>
+        {% endfor %}<option value="local"{% if writer == 'local' %} selected{% endif %}>Local AI{{ '' if can_write else ' (not installed)' }}</option>
+        <option value="none"{% if writer == 'none' %} selected{% endif %}>Nobody, I write them myself</option>
+      </select>
+      <small>Claude and Codex give the best results. They use the login and plan you already have, and your new words are sent to Anthropic or OpenAI.</small>
+      {% if model_error %}<small>{{ model_error }}</small>{% endif %}
+      <details{% if not connected and not can_write %} open{% endif %}><summary>How to connect one</summary>
+        <p><strong>Claude or Codex:</strong> install <a href="https://code.claude.com/docs/en/setup">Claude Code</a> or the <a href="https://developers.openai.com/codex/cli">Codex CLI</a>, run <code>claude</code> or <code>codex</code> once in Terminal to sign in, then run <code>./vocab</code> again.</p>
+        <p><strong>Local AI, works without internet:</strong> {% if can_write %}installed{% if model_name %} ({{ model_name }}){% endif %}. Choose it above.{% else %}run <code>./vocab setup offline</code> in the project folder (about 7 GB), then choose it above. Its picture descriptions are less exact.{% endif %}</p>
+      </details>
+      <label class="check"><input type="checkbox" name="auto_audio" value="yes"{% if preferences.auto_audio %} checked{% endif %}> Record pronunciation automatically</label>
+      <small>{{ audio_provider or audio_error or 'No voice is set up in this copy of the app.' }}</small>
+      <label class="check"><input type="checkbox" name="auto_image" value="yes"{% if preferences.auto_image %} checked{% endif %}> Draw a picture when one helps</label>
+      <small>{{ 'The picture engine is running.' if picture_engine else 'The picture engine is not running. Start the app with ./vocab start to use it.' }}</small>
+      <label for="meaning-language">Write meanings in</label>
+      <input id="meaning-language" name="meaning_language" maxlength="20" value="{{ preferences.meaning_language }}" placeholder="same language as the word">
+      <small>A language code such as ru or de. Leave it empty for definitions. Small local models often translate wrongly, so check translations.</small>
+      <label for="language">Language of the words you add</label>
+      <input id="language" name="language" required maxlength="20" value="{{ study_language }}">
+      <label for="policy">If you deleted a word from Anki and paste it again</label>
+      <select id="policy" name="policy">
+        {% for value,label in [('historical','Leave it out'),('current-only','Ask me'),('all-history','Leave out every word I ever pasted')] %}
+        <option value="{{ value }}"{% if policy == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+      <div class="row"><button>Save</button></div>
+    </form>
+    <details class="panel"><summary>Advanced tools</summary>
+      <ul class="plain">
+        <li><a href="{{ url_for('glossary_page') }}">Glossaries</a> <small>your own word lists with meanings, used before AI</small></li>
+        <li><a href="{{ url_for('capture_history') }}">Everything you pasted</a> <small>original text, always kept</small></li>
+        <li><a href="{{ url_for('exports_page') }}">Anki delivery log</a> <small>what was sent, recovery, new decks</small></li>
+        <li><a href="{{ url_for('drafts_page') }}">Bulk card tools</a> <small>filters and actions for many cards</small></li>
+        <li><a href="{{ url_for('encounters_page') }}">Word log</a> <small>why each word was added or left out</small></li>
+      </ul>
+    </details>
+{% endblock %}

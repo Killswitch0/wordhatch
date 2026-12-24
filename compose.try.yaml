@@ -1,0 +1,8 @@
+# Used by ./vocab try. Words and cards live in memory and disappear when it stops.
+services:
+  app:
+    volumes:
+      - type: tmpfs
+        target: /data
+        tmpfs:
+          mode: 01777

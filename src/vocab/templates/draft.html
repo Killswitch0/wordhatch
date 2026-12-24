@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ draft.display }} · Wordhatch{% endblock %}
+{% block main %}
+  {% set editable = draft.state in ['draft','approved'] %}
+  {% set audio = draft.assets|selectattr('slot','equalto','audio')|first %}
+  {% set image = draft.assets|selectattr('slot','equalto','image')|first %}
+  {% macro hidden() %}<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ draft.revision }}">{% endmacro %}
+  <p>{% if editor_batch %}<a data-return-to-list href="{{ url_for('drafts_page', batch=editor_batch, _anchor='draft-row-' ~ draft.id) }}">← Cards</a>{% else %}<a data-return-to-list data-came-from="{{ draft.term_id }}" href="{{ url_for('index', _anchor='card-' ~ draft.id) }}">← Your cards</a>{% endif %}</p>
+  <h1>{{ draft.display }}</h1>
+  {% if draft.purpose %}<p>{{ draft.purpose }}</p>{% endif %}
+  {% if not editable %}<p><strong>{{ 'This card is in Anki. Edit it there.' if draft.state == 'exported' else 'This card was removed.' }}</strong></p>{% endif %}
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if submitted %}
+    <article><strong>Your submitted edits</strong><pre>{{ submitted.fields.term }}
+{{ submitted.fields.answer }}
+{{ submitted.fields.example }}</pre><p>Tags: {{ submitted.tags|join(' ') }}</p></article>
+  {% endif %}
+  <form action="{{ url_for('editor_save', draft_id=draft.id, batch=editor_batch) }}" method="post" id="draft-editor" class="editor-grid">
+    {{ hidden() }}
+    <div>
+      <label for="term">Word</label><input id="term" name="term" value="{{ draft.fields.term }}" required>
+      <label for="ipa">Pronunciation</label><input id="ipa" name="ipa" value="{{ draft.fields.ipa }}" spellcheck="false">
+      <label for="answer">Meaning</label><textarea id="answer" rows="3" name="answer">{{ draft.fields.answer }}</textarea>
+      <label for="example">Example (optional)</label><textarea id="example" rows="2" name="example">{{ draft.fields.example }}</textarea>
+      <details><summary>Tags and Anki deck</summary>
+        <label for="tags">Tags, separated by spaces</label><input id="tags" name="tags" value="{{ draft.tags|join(' ') }}">
+        <label for="deck_id">Deck for the bulk tools</label><select id="deck_id" name="deck_id">
+        <option value="">Choose when adding</option>
+        {% if draft.target.deck_id and draft.target.deck_id not in catalog.decks|map(attribute='id')|list %}<option value="{{ draft.target.deck_id }}" selected>Previous deck · {{ draft.target.deck_id }}</option>{% endif %}
+        {% for deck in catalog.decks if deck.kind == 'normal' %}<option value="{{ deck.id }}"{% if draft.target.deck_id == deck.id %} selected{% endif %}>{{ deck.name }}</option>{% endfor %}</select>
+        <label for="note_type_id">Anki note type</label><select id="note_type_id" name="note_type_id">
+        <option value="">Use my default</option>
+        {% if draft.target.note_type_id and draft.target.note_type_id not in catalog.note_types|map(attribute='id')|list %}<option value="{{ draft.target.note_type_id }}" selected>Previous type · {{ draft.target.note_type_id }}</option>{% endif %}
+        {% for type in catalog.note_types if type.kind == 'normal' %}<option value="{{ type.id }}" data-vocabulary-field="{{ type.vocabulary_field }}" data-fields="{{ type.fields|tojson|forceescape }}"{% if draft.target.note_type_id == type.id %} selected{% endif %}>{{ type.name }}</option>{% endfor %}</select>
+        <datalist id="target-fields"></datalist>
+        {% for name,label in [('term','Word'),('ipa','Pronunciation'),('answer','Meaning'),('example','Example'),('image','Picture'),('audio','Word audio'),('audio_meaning','Meaning audio'),('audio_example','Example audio')] %}<label for="map_{{ name }}">{{ label }} goes in field</label>
+          <input id="map_{{ name }}" name="map_{{ name }}" list="target-fields" value="{{ draft.target.get('mapping', {}).get(name, '') }}">
+        {% endfor %}
+      </details>
+      {% if editable %}<div class="row">
+        <button id="save-card" name="action" value="done">Done</button>
+        <button class="secondary" name="action" value="reject" formnovalidate>Remove card</button>
+        <small id="edit-status" role="status"></small>
+      </div>{% elif draft.state == 'rejected' %}<div class="row"><button name="action" value="reopen" formnovalidate>Bring it back</button></div>{% endif %}
+    </div>
+  </form>
+  <span hidden><span id="preview-term"></span><span id="preview-answer"></span><span id="preview-example"></span></span>
+
+  {% if suggestions or model_enabled or model_suggestions or model_error %}
+  <section class="panel"><h2>Ideas for the meaning</h2>
+    {% for suggestion in suggestions %}
+      <article><p>{{ suggestion.answer }}</p>{% if suggestion.example %}<p><small>{{ suggestion.example }}</small></p>{% endif %}<small>{{ suggestion.source_name }}</small>
+        {% if editable %}
+        <form class="inline suggestion-form row" method="post" action="{{ url_for('suggestion', draft_id=draft.id, batch=editor_batch) }}">
+          {{ hidden() }}<input type="hidden" name="entry_id" value="{{ suggestion.id }}">
+          <button name="field" value="answer" class="secondary">Use meaning</button>
+          {% if suggestion.example %}<button name="field" value="example" class="secondary">Use example</button>{% endif %}
+        </form>
+        {% endif %}
+      </article>
+    {% endfor %}
+    {% if model_error %}<p class="error">{{ model_error }}</p>{% endif %}
+    {% if model_progress and model_progress.message %}<p id="model-progress" role="status" data-active="{{ 'yes' if model_progress.active else 'no' }}">{{ model_progress.message }}</p>{% endif %}
+    {% for suggestion in model_suggestions if suggestion.state == 'pending' and suggestion.revision == draft.revision %}
+      <article><p>{{ suggestion.value }}</p><small>Local AI · {{ 'meaning' if suggestion.field == 'answer' else 'example' }}</small>
+        <form class="inline suggestion-form row" action="{{ url_for('model_resolve', draft_id=draft.id, batch=editor_batch) }}" method="post">
+          {{ hidden() }}<input type="hidden" name="suggestion_id" value="{{ suggestion.id }}">
+          {% if editable %}<button name="action" value="accept">Use it</button>{% endif %}
+          <button class="secondary" name="action" value="reject">No thanks</button>
+        </form>
+      </article>
+    {% endfor %}
+    {% if model_enabled and editable %}
+    <form class="inline suggestion-form" action="{{ url_for('model_suggest', draft_id=draft.id, batch=editor_batch) }}" method="post">
+      {{ hidden() }}
+      <label for="model-context">Which sense? (optional)</label><input id="model-context" name="context" maxlength="2000" placeholder="e.g. the side of a river">
+      <input type="hidden" name="translation_language" value="{{ meaning_language }}">
+      <div class="row"><button class="secondary" name="field" value="answer">Suggest a meaning</button><button class="secondary" name="field" value="example">Suggest an example</button></div>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="panel"><h2>Pronunciation</h2>
+    {% include 'audio_progress.html' %}
+    {% if audio %}<p><audio controls preload="none" src="{{ url_for('media_preview', digest=audio.digest) }}"></audio></p>
+      {% if audio.stale %}<p class="warn">This audio is for the earlier word. Record it again or remove it.</p>{% endif %}
+      {% if audio.recipe and audio.recipe.text != draft.fields.term %}<small>Says “{{ audio.recipe.text }}”</small>{% endif %}
+    {% else %}<p><small>{{ 'No audio yet.' if audio_enabled else audio_error or 'No voice is set up in this copy of the app.' }}</small></p>{% endif %}
+    {% if editable %}
+    {% if audio_enabled %}
+    <form class="inline suggestion-form" action="{{ url_for('generate_audio', draft_id=draft.id, batch=editor_batch) }}" method="post">
+      {{ hidden() }}
+      <details><summary>Say it differently</summary>
+        <label for="spoken">Words to say</label><input id="spoken" name="spoken" placeholder="{{ draft.fields.term }}" maxlength="500">
+        <small>For words said two ways, use a phrase, like “I read it yesterday”.</small>
+        <label for="rate">Speed</label><input id="rate" name="rate" type="number" min=".5" max="2" step=".1" value="1">
+      </details>
+      <div class="row"><button class="secondary">{{ 'Record again' if audio else 'Record' }}</button></div>
+    </form>
+    {% endif %}
+    <details><summary>Use my own file</summary>
+      <form class="inline suggestion-form" method="post" enctype="multipart/form-data" action="{{ url_for('audio_attach', draft_id=draft.id, batch=editor_batch) }}">
+        {{ hidden() }}
+        <label for="audio">WAV file, up to 4 MB</label><input id="audio" type="file" name="audio" accept=".wav,audio/wav">
+        <div class="row"><button class="secondary" name="action" value="attach">Attach or replace audio</button></div>
+      </form>
+    </details>
+    {% if audio %}<form class="inline suggestion-form row" method="post" action="{{ url_for('audio_attach', draft_id=draft.id, batch=editor_batch) }}">{{ hidden() }}<button class="link" name="action" value="remove">Remove audio</button></form>{% endif %}
+    {% endif %}
+  </section>
+
+  <section class="panel"><h2>Picture</h2>
+    {% if image_error %}<p class="error">{{ image_error }}</p>{% endif %}
+    {% if image_progress and image_progress.message %}<p id="image-progress" role="status" data-active="{{ 'yes' if image_progress.active else 'no' }}">{{ image_progress.message }}</p>{% endif %}
+    {% if image %}<img class="illustration" src="{{ url_for('media_preview', digest=image.digest) }}" alt="Picture for {{ draft.fields.term }}">
+      {% if image.stale %}<p class="warn">The meaning changed. Check that the picture still fits, or remove it.</p>{% endif %}
+    {% elif not editable %}<p><small>No picture.</small></p>{% endif %}
+    {% if editable %}
+    {% if image_enabled %}
+    <form class="inline suggestion-form" action="{{ url_for('generate_image', draft_id=draft.id, batch=editor_batch) }}" method="post">
+      {{ hidden() }}
+      <details><summary>Describe the picture</summary>
+        <textarea id="prompt" name="prompt" rows="3" required maxlength="2000" aria-label="Picture description">A simple memorable illustration of {{ draft.fields.term }}{% if draft.fields.answer %}, meaning {{ draft.fields.answer }}{% endif %}. No text.</textarea>
+        <label for="seed">Seed, to repeat a picture</label><input id="seed" name="seed" type="number" min="0" max="4294967295">
+      </details>
+      <div class="row"><button class="secondary">{{ 'Draw another' if image else 'Draw a picture' }}</button></div>
+    </form>
+    {% endif %}
+    <details{% if not image and not image_enabled %} open{% endif %}><summary>Use my own picture</summary>
+      <form class="inline suggestion-form" method="post" enctype="multipart/form-data" action="{{ url_for('image_attach', draft_id=draft.id, batch=editor_batch) }}">
+        {{ hidden() }}
+        <label for="image">PNG file, up to 1024 × 1024 and 4 MB</label><input id="image" type="file" name="image" accept=".png,image/png">
+        <div class="row"><button class="secondary" name="action" value="attach">Attach or replace image</button></div>
+      </form>
+    </details>
+    {% if image %}<form class="inline suggestion-form row" method="post" action="{{ url_for('image_attach', draft_id=draft.id, batch=editor_batch) }}">{{ hidden() }}<button class="link" name="action" value="remove">Remove image</button></form>{% endif %}
+    {% endif %}
+  </section>
+  <p><a href="{{ url_for('term_page', term_id=draft.term_id) }}">Everything about this word</a></p>
+{% endblock %}

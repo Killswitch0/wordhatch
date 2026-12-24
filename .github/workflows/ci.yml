@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App in Docker
+    runs-on: ubuntu-24.04-arm # The images are ARM64 only, like the Macs they run on.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compose files are valid
+        run: |
+          docker compose --profile test config --quiet
+          for file in compose.*.yaml; do
+            echo "$file"
+            docker compose -f compose.yaml -f "$file" config --quiet
+          done
+
+      - name: No undefined or unused names (Ruff)
+        run: docker run --rm -v "$PWD:/app:ro" -w /app ghcr.io/astral-sh/ruff:0.17.8 check --no-cache src tests
+
+      - name: Build the test image from the lockfile
+        run: docker compose --progress plain build test
+
+      - name: Python tests, without network
+        run: docker compose run --rm -T test
+
+      - name: Editor tests
+        run: node tests/test_editor_browser.js
+
+      - name: The app starts and keeps a saved word after a restart
+        run: |
+          docker compose up --build --detach --wait --wait-timeout 60
+          echo "lantern" | docker compose exec -T app python -m vocab.cli capture
+          docker compose down
+          docker compose up --detach --wait --wait-timeout 60
+          curl --fail --silent --show-error http://127.0.0.1:8787/ | grep lantern
+
+      - name: App log
+        if: failure()
+        run: docker compose logs --no-color app
+
+  launcher:
+    name: Setup and start script on macOS
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.9.11 # The same as in the Dockerfile.
+          enable-cache: true
+
+      - name: Script syntax
+        run: sh -n vocab
+
+      - name: Setup, start and stop with stand-ins for Docker, downloads and assistants
+        run: uv run --locked pytest tests/test_launcher.py

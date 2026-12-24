@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Library · Wordhatch{% endblock %}
+{% block look %}wide{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='library.js') }}" defer></script>{% endblock %}
+{% macro chip(value, name) %}<label class="chip"><input type="radio" name="state" value="{{ value }}"{% if chosen.state == value %} checked{% endif %}>{{ name }}{% if value in found.counts %} <small data-count="{{ value }}">{{ found.counts[value] }}</small>{% endif %}</label>{% endmacro %}
+{% block main %}
+    <div class="row spread library-head"><h1>Library</h1>
+      {% if anki.state not in ('off', 'setup') %}<form class="inline" id="check-anki" action="{{ url_for('prepare_again') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><small data-checked="{{ anki.scan.id if anki.scan and anki.scan.state != 'running' else '' }}">{% if anki.count_drop %}<a href="{{ url_for('index') }}">Anki has far fewer notes than before. Look at this first</a>{% else %}{{ anki.text }}{% endif %}</small> <button class="link">Check now</button></form>{% endif %}</div>
+    <form method="get" action="{{ url_for('registry_page') }}" class="inline" id="library-filters" role="search">
+      <div class="search"><input id="q" name="q" type="search" value="{{ chosen.q }}" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Search words, meanings and examples" aria-label="Search words, meanings and examples"><kbd aria-hidden="true">/</kbd></div>
+      <div class="chips" role="radiogroup" aria-label="Show">{% for value, item in library.STATES.items() %}{{ chip(value, item[0]) }}{% endfor %}</div>
+      <details id="more-filters"{% if chosen.state in library.MORE_STATES or chosen.missing or chosen.deck or chosen.days %} open{% endif %}><summary>More filters</summary>
+        <div class="row">
+          <select name="days" aria-label="Collected"><option value="">Collected any time</option>{% for value, name in library.DAYS.items() %}<option value="{{ value }}"{% if chosen.days == value %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+          <select name="missing" aria-label="Missing part"><option value="">With or without all parts</option>{% for value, item in library.MISSING.items() %}<option value="{{ value }}"{% if chosen.missing == value %} selected{% endif %}>Without {{ item[0] }}</option>{% endfor %}</select>
+          {% if decks|length > 1 or chosen.deck %}<select name="deck" aria-label="Anki deck"><option value="">Any Anki deck</option>{% for name in decks %}<option{% if chosen.deck == name %} selected{% endif %}>{{ name }}</option>{% endfor %}{% if chosen.deck and chosen.deck not in decks %}<option selected>{{ chosen.deck }}</option>{% endif %}</select>{% endif %}
+        </div>
+        <div class="chips">{% for value, item in library.MORE_STATES.items() %}{{ chip(value, item[0]) }}{% endfor %}</div>
+      </details>
+      <div class="row look">
+        <label>Sort <select name="sort">{% for value, item in library.SORTS.items() %}<option value="{{ value }}"{% if looks.sort == value %} selected{% endif %}>{{ item[0] }}</option>{% endfor %}</select></label>
+        <label>Show <select name="size">{% for value in library.SIZES %}<option{% if looks.size == value|string %} selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+        <span class="chips" role="radiogroup" aria-label="View">{% for value, name in [('list', 'List'), ('cards', 'Cards')] %}<label class="chip"><input type="radio" name="view" value="{{ value }}"{% if looks.view == value %} checked{% endif %}>{{ name }}</label>{% endfor %}</span>
+        <noscript><button class="secondary">Show</button></noscript>
+      </div>
+    </form>
+    {% set start = found.page * found.size %}
+    <div id="results" data-csrf="{{ csrf }}" data-busy="{{ 'yes' if busy else 'no' }}" data-counts="{{ found.counts|tojson|forceescape }}">
+      <div class="row summary"><span role="status">{% if found.total %}{% if found.pages > 1 %}{{ start + 1 }}–{{ start + found.words|length }} of {% endif %}{{ found.total }} word{{ '' if found.total == 1 else 's' }}{% else %}No words{% endif %}</span>
+        {% for name, value in active.items() %}
+        <a class="chip on" href="{{ address(**{name: ''}) }}" title="Remove this filter">{% if name == 'q' %}“{{ value }}”{% elif name == 'state' %}{{ (library.STATES.get(value) or library.MORE_STATES[value])[0] }}{% elif name == 'missing' %}Without {{ library.MISSING[value][0] }}{% elif name == 'days' %}{{ library.DAYS[value] }}{% else %}{{ value }}{% endif %} ✕</a>
+        {% endfor %}
+        {% if active|length > 1 %}<a href="{{ url_for('registry_page') }}">Clear all</a>{% endif %}
+      </div>
+      {% if not found.total %}
+      <p class="empty">{% if active %}Nothing matches. <a href="{{ url_for('registry_page') }}">Show all words</a>{% else %}Your words will appear here. <a href="{{ url_for('index') }}">Add some</a>{% endif %}</p>
+      {% endif %}
+      <ul class="plain words {{ looks.view }}">
+      {% for word in found.words %}
+        <li class="word-row" id="term-{{ word.id }}" data-term="{{ word.id }}" data-word="{{ word.display }}" data-open="{{ 'yes' if word.open else 'no' }}" data-former="{{ 'yes' if word.former and not word.open else 'no' }}">
+          <input type="checkbox" value="{{ word.id }}" aria-label="Select {{ word.display }}" tabindex="-1">
+          {% if word.picture %}<img src="{{ url_for('media_preview', digest=word.picture) }}" alt="" loading="lazy" decoding="async" width="512" height="512">{% else %}<span class="no-picture" aria-hidden="true">{{ word.display[:1] }}</span>{% endif %}
+          <div class="about"><a href="{{ url_for('term_page', term_id=word.id) }}" data-open-word>{{ word.display }}</a> {% if word.fields.ipa %}<small class="ipa">{{ word.fields.ipa }}</small>{% endif %}
+            <p>{{ word.fields.answer or '' }}</p></div>
+          <small class="state {{ word.kind }}">{% if word.kind == 'busy' %}<span class="spinner tiny"></span>{% endif %}{{ word.status }}{% if word.decks %}<span> · {{ word.decks[:2]|join(', ') }}</span>{% endif %}</small>
+          {% if word.clips.audio %}<button type="button" class="icon" data-play="{{ url_for('media_preview', digest=word.clips.audio) }}" aria-label="Play {{ word.display }}" tabindex="-1">▶</button>{% else %}<span></span>{% endif %}
+        </li>
+      {% endfor %}
+      </ul>
+      {% if found.pages > 1 %}<nav class="row pages" aria-label="Library pages">
+        {% if found.page %}<a href="{{ address() }}">First</a><a rel="prev" href="{{ address(page=found.page - 1) }}">← Previous</a>{% endif %}
+        <span>Page {{ found.page + 1 }} of {{ found.pages }}</span>
+        {% if found.page + 1 < found.pages %}<a rel="next" href="{{ address(page=found.page + 1) }}">Next →</a><a href="{{ address(page=found.pages - 1) }}">Last</a>{% endif %}
+      </nav>{% endif %}
+    </div>
+    <p class="hint"><small>Keys: / searches, ↑ ↓ move, Enter opens, Space ticks, P plays.</small></p>
+    <form class="sendbar" id="selection" action="{{ url_for('send_review') }}" method="post" hidden>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="scope" value="words">
+      <span><strong id="selected-count"></strong> <button type="button" class="link" id="select-page">Select this page</button> <button type="button" class="link" id="select-none">Clear</button></span>
+      <span class="row">
+        <button type="button" class="secondary" id="add-again" hidden></button>
+        <button type="button" class="secondary" id="retry" hidden>Make missing parts</button>
+        {% if writes %}<button id="export-words" hidden></button>{% endif %}
+      </span>
+    </form>
+    <dialog id="preview" aria-label="Word preview">
+      <div class="review">
+        <div class="review-card">
+          <div class="tabs"><button type="button" data-side="front" aria-pressed="false">Front</button><button type="button" data-side="back" aria-pressed="true">Back</button></div>
+          <iframe id="face" sandbox="allow-same-origin" title="How the card looks in Anki"></iframe>
+          <p class="empty" id="no-face" hidden>This word has no card in the app.</p>
+        </div>
+        <div class="review-form">
+          <div class="row spread"><small id="preview-place"></small><button type="button" class="icon" id="close-preview" aria-label="Close">✕</button></div>
+          <div id="word"></div>
+          <p id="word-note" role="status"></p>
+          <div class="row spread"><span class="row"><button type="button" class="secondary" data-step="-1" aria-label="Previous word">←</button><button type="button" class="secondary" data-step="1" aria-label="Next word">→</button></span></div>
+          <small>Outside a text box: ← → move, Space flips, P plays.</small>
+        </div>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+{% endblock %}

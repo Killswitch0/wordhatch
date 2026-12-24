@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      target: runtime-kokoro
+    environment:
+      VOCAB_KOKORO_VOICE: "${VOCAB_KOKORO_VOICE:-af_heart}"
+    tmpfs:
+      - /tmp:size=64m,exec
+    volumes:
+      - type: bind
+        source: ./models
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false

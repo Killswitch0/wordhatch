@@ -1,0 +1,206 @@
+{% set anki = board.anki %}
+<div id="board" data-busy="{{ 'yes' if board.busy else 'no' }}" data-csrf="{{ csrf }}">
+  <div data-region="activity" role="status">
+    {% if board.sending %}
+      {% set s = board.sending %}
+      {% if s.active %}
+      <div class="activity"><span class="spinner"></span>
+        {% if s.phase == 'checking' %}Checking Anki one last time…{% else %}Adding to Anki · {{ s.added }} of {{ s.total }}{% endif %}{% if s.slow %} Anki is slow to answer. Click its window to wake it up.{% endif %}
+        <form class="inline" action="{{ url_for('send_stop') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Stop</button></form>
+      </div>
+      {% else %}
+      <div class="notice{{ ' good' if s.added and not s.problems and not s.error }}">
+        <div>
+          {% if s.added %}<strong>{{ s.added }} card{{ '' if s.added == 1 else 's' }} added to Anki.</strong>
+          <p>Profile {{ s.destination.profile }} · deck {{ s.destination.name }}: {{ s.added_words[:10]|join(', ') }}{% if s.added > 10 %} and {{ s.added - 10 }} more{% endif %}</p>{% endif %}
+          {% if s.unsure_words %}<p><strong>{{ s.unsure_words|join(', ') }}</strong> may or may not have arrived. See below.</p>{% endif %}
+          {% if s.error %}<p>{{ s.error }}</p>{% endif %}
+          {% for problem in s.problems %}<p><strong>{{ problem.words[:5]|join(', ') }}{% if problem.words|length > 5 %} and {{ problem.words|length - 5 }} more{% endif %}</strong> {{ 'was' if problem.words|length == 1 else 'were' }} not added. {{ problem.reason }}</p>{% endfor %}
+          {% if not s.added and not s.error and not s.problems %}<p>No cards were added.</p>{% endif %}
+        </div>
+        <form class="inline" action="{{ url_for('send_dismiss') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">OK</button></form>
+      </div>
+      {% endif %}
+    {% endif %}
+    {% for a in board.automatic %}
+    {% set to = a.destination %}
+    {% if a.state in ('armed', 'sending', 'waiting') %}
+    <div class="notice good"><div><p><strong>Automatic export is on.</strong> {{ a.made }} of {{ a.total }} cards finished. They go to profile {{ to.profile }} · {{ 'new ' if to.kind == 'new' }}deck {{ to.name }}.</p>
+      {% if a.state == 'waiting' %}<p>Waiting: {{ a.reason }} Your cards are saved, and the app keeps trying.</p>{% endif %}</div>
+      <form class="inline" action="{{ url_for('automatic_cancel', batch_id=a.batch) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Turn off</button></form></div>
+    {% else %}
+    {% set r = a.summary %}
+    <div class="notice{{ ' good' if a.state == 'done' and not r.failed and not r.unsure }}">
+      <div>
+        <p><strong>{% if a.state == 'done' %}Automatic export finished.{% else %}Automatic export stopped.{% endif %}</strong> {{ a.reason or '' }}</p>
+        <p>{{ r.words }} word{{ '' if r.words == 1 else 's' }}: {{ r.generated }} card{{ '' if r.generated == 1 else 's' }} made, {{ r.exported }} added to Anki, {{ r.duplicates }} duplicate{{ '' if r.duplicates == 1 else 's' }} left out{% if r.undecided %}, {{ r.undecided }} waiting for your decision{% endif %}{% if r.failed %}, {{ r.failed|map(attribute='words')|map('length')|sum }} not added{% endif %}.</p>
+        {% if r.exported %}<p>Profile {{ to.profile }} · deck {{ to.name }}</p>{% endif %}
+        {% if r.unsure %}<p><strong>{{ r.unsure[:10]|join(', ') }}{% if r.unsure|length > 10 %} and {{ r.unsure|length - 10 }} more{% endif %}</strong> may or may not have arrived. See below.</p>{% endif %}
+        {% for problem in r.failed %}<p><strong>{{ problem.words[:5]|join(', ') }}{% if problem.words|length > 5 %} and {{ problem.words|length - 5 }} more{% endif %}</strong> not added. {{ problem.reason }}</p>{% endfor %}
+      </div>
+      <span class="row">{% if a.state == 'stopped' and r.failed %}<a href="{{ url_for('automatic_page', batch_id=a.batch) }}">Turn on again</a>{% endif %}
+      <form class="inline" action="{{ url_for('automatic_dismiss', batch_id=a.batch) }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">OK</button></form></span>
+    </div>
+    {% endif %}
+    {% endfor %}
+    {% set d = board.describe %}
+    {% if d.left or (d.waiting and (d.reason or not d.connected)) %}
+    <div class="notice"><div><p><strong>Needs attention.</strong>
+      {% if d.left %}No usable description for {{ d.left[:5]|join(', ') }}{% if d.left|length > 5 %} and {{ d.left|length - 5 }} more{% endif %}.{% endif %}
+      {% if d.reason %}{{ d.name }} gave no answer: “{{ d.reason }}”{% if d.waiting %} The app tries again by itself.{% endif %}{% endif %}{% if d.done %} {{ d.done }} finished description{{ " is" if d.done == 1 else "s are" }} saved.{% endif %}
+      {% if d.waiting and not d.connected %}{{ d.waiting }} card{{ ' waits' if d.waiting == 1 else 's wait' }} for {{ d.name }}, which is not connected. Run ./vocab in Terminal. If that does not help, sign in to {{ d.name }} there first.{% endif %}</p>
+      {% if d.left and d.answer %}<p><a href="{{ url_for('batch_preview', batch_id=d.answer) }}">See the last answer</a></p>{% endif %}</div>
+      <form class="inline row" action="{{ url_for('describe_restart') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="link" name="action" value="again">Try again now</button>{% for value, name in d.found.items() if value != d.chosen %}<button class="link" name="action" value="{{ value }}">Use {{ name }} instead</button>{% endfor %}<button class="link" name="action" value="local">{{ 'Use the local AI' if board.can_write else 'Continue without AI' }}</button></form></div>
+    {% elif d.waiting %}
+    <div class="activity"><span class="spinner"></span>Waiting for AI descriptions · {{ d.waiting }} to go{% if d.done %}, {{ d.done }} finished{% endif %}</div>
+    {% endif %}
+    {% set described = board.paste and board.paste.describe and not board.paste.working and not d.waiting %}
+    {% if board.auto.message or (board.paste and board.paste.working) %}
+    <div class="activity"><span class="spinner"></span>{% if described and board.auto.message and board.auto.message.startswith('Generating') %}Descriptions received. {% endif %}{{ board.auto.message or 'Sorting your words' }}{% if board.auto.slow %}. Anki is slow to answer. Click its window to wake it up.{% endif %}</div>
+    {% endif %}
+  </div>
+
+  <div data-region="connection">
+    {% if anki.state not in ('off', 'setup') %}
+    {% if anki.profile == 'other' %}
+    <div class="notice"><p>Anki has the profile <strong>{{ anki.open }}</strong> open, and it is not set up here yet. Nothing is read from it or added to it. To continue with <strong>{{ anki.binding.profile }}</strong>, open that profile in Anki.</p>
+      <a href="{{ url_for('anki_settings') }}">Set up {{ anki.open }}</a></div>
+    {% else %}
+    <p class="connection"><span class="dot {{ anki.profile }}"></span>{{ {'connected': 'Connected to Anki profile', 'offline': 'Anki is not answering. Last profile'}.get(anki.profile, 'Anki profile') }} <strong>{{ anki.binding.profile }}</strong> <small>{{ anki.text }}</small></p>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <div data-region="notices">
+    {% if board.capture_error %}<div class="notice"><p>{{ board.capture_error }}</p></div>{% endif %}
+    {% if anki_error %}<div class="notice"><p>{{ anki_error }}</p></div>{% endif %}
+    {% if board.auto.problem or board.auto.problems %}
+    <div class="notice"><p>{{ board.auto.problem or "Some parts could not be made. The rest of each card is saved." }}</p>
+      <form class="inline" action="{{ url_for('prepare_again') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Try again</button></form></div>
+    {% endif %}
+    {% if board.outdated and not board.auto.message %}
+    <div class="notice"><p>{{ board.outdated }} card{{ ' was' if board.outdated == 1 else 's were' }} made before the text, voice and pictures improved. Text you typed and files you added stay.</p>
+      <form class="inline" action="{{ url_for('remake') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Make {{ 'it' if board.outdated == 1 else 'them' }} again</button></form></div>
+    {% endif %}
+    {% if board.unsure %}
+    <div class="notice"><p><strong>{{ board.unsure|length }} card{{ '' if board.unsure|length == 1 else 's' }} may or may not be in Anki:</strong> {{ board.unsure[:10]|join(', ') }}. The connection dropped while adding. Nothing is sent twice.</p>
+      <a href="{{ url_for('exports_page', state='recovery') }}">Check now</a></div>
+    {% endif %}
+    {% if board.restored %}
+    <div class="notice"><p>You restored a backup. Check it against Anki before adding cards.</p><a href="{{ url_for('exports_page') }}">Check now</a></div>
+    {% endif %}
+    {% if anki.count_drop %}
+    <div class="notice"><p><strong>Anki has far fewer notes than before</strong> ({{ anki.count_drop.previous_count }} → {{ anki.count_drop.observed_count }}). If you deleted them, confirm. If not, check that the right profile is open.</p>
+      <form class="inline" action="{{ url_for('anki_refresh') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirmed_count" value="{{ anki.count_drop.observed_count }}"><button class="link">Yes, that's right</button></form></div>
+    {% elif anki.state == 'failed' %}
+    <div class="notice"><p><strong>Anki isn't answering.</strong> Open Anki, then try again. New words are compared with the last check, {{ anki.scan.last_complete|ago }}.</p>
+      <form class="inline" action="{{ url_for('prepare_again') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Try again</button></form></div>
+    {% endif %}
+    {% if anki.unreadable %}
+    <div class="notice"><p>{{ anki.unreadable }} note{{ ' has' if anki.unreadable == 1 else 's have' }} no clear word in Anki, so duplicates can't be ruled out there. Cards can't be added until you decide.</p>
+      <span class="row"><form class="inline" action="{{ url_for('anki_skip_unreadable') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Ignore {{ 'it' if anki.unreadable == 1 else 'them' }}</button></form>
+      <a href="{{ url_for('anki_settings') }}">Look</a></span></div>
+    {% endif %}
+    {% if anki.unsure_decks %}
+    <div class="notice"><p>Some Anki cards sit in a filtered deck, so their real deck is unclear.</p><a href="{{ url_for('anki_settings') }}">Look</a></div>
+    {% endif %}
+  </div>
+
+  <div data-region="paste">
+    {% if board.can_automate and board.paste and board.paste.new and board.auto.message and board.paste.id not in board.automatic|map(attribute='batch')|list %}
+    <p><a href="{{ url_for('automatic_page', batch_id=board.paste.id) }}">Export this paste automatically when it is finished</a></p>
+    {% endif %}
+    {% if board.paste and not board.paste.working and board.paste.total %}
+    {% set p = board.paste %}
+    <details class="paste"><summary>{% if p.describe and p.new and not board.describe.waiting and not board.describe.left and not board.auto.busy %}Completed. {% endif %}Last paste: {{ p.total }} word{{ '' if p.total == 1 else 's' }}, {{ p.new }} new{% if p.described %}, {{ p.described }} card{{ '' if p.described == 1 else 's' }} updated{% endif %}{% if p.known_count %}, {{ p.known_count }} you already have{% endif %}</summary>
+      {% if p.known %}<ul class="plain">{% for item in p.known %}<li><a href="{{ url_for('term_page', term_id=item.term_id) }}">{{ item.word }}</a> <small>{{ item.reason }}</small>{% if item.gone %} <form class="inline again" action="{{ url_for('library_add_again') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link" name="term" value="{{ item.term_id }}">Add it again</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+      {% if p.known_count > p.known|length %}<p><small>And {{ p.known_count - p.known|length }} more.</small></p>{% endif %}
+      <p><a href="{{ url_for('batch_preview', batch_id=p.id) }}">See the original text</a>{% if p.describe and board.describe.file and not board.describe.waiting %} · <a href="{{ url_for('batch_original', batch_id=board.describe.file) }}">Download the last descriptions as one JSON file</a>{% endif %}</p>
+    </details>
+    {% for issue in p.issues[:3] %}<div class="notice"><p>{{ issue }}</p><a href="{{ url_for('batch_preview', batch_id=p.id) }}">Look</a></div>{% endfor %}
+    {% endif %}
+  </div>
+
+  <div data-region="decisions">
+    {% if board.decisions %}
+    <section class="panel">
+      <div class="row spread"><h2>Your call</h2>
+        {% set keepable = board.decisions|selectattr('kind','equalto','keep')|list %}
+        {% if keepable|length > 2 %}
+        <form class="inline row" action="{{ url_for('decide') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
+          {% for item in keepable %}<input type="hidden" name="occurrence" value="{{ item.id }}">{% endfor %}
+          <button class="link" name="action" value="keep">Keep all</button><button class="link" name="action" value="skip">Skip all</button></form>
+        {% endif %}</div>
+      {% for item in board.decisions %}
+      <form class="decision" action="{{ url_for('decide') }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="occurrence" value="{{ item.id }}">
+        <p>{% if item.kind == 'fix' %}<strong>{{ item.word }}</strong> <small>{{ item.text }}</small>{% else %}<strong>{{ item.word }}</strong> {{ item.text }}.{% endif %}</p>
+        <span class="row">
+          {% if item.kind == 'keep' %}<button class="secondary" name="action" value="keep">Keep as a card</button>
+          {% elif item.kind == 'gone' %}<button class="secondary" formaction="{{ url_for('library_add_again') }}" name="term" value="{{ item.term_id }}">Add it again</button>
+          {% elif item.kind == 'known' %}<a href="{{ url_for('term_page', term_id=item.term_id) }}#meaning">Add another meaning</a>
+          {% else %}<a href="{{ url_for('occurrence_page', occurrence_id=item.id) }}">Fix</a>{% endif %}
+          <button class="secondary" name="action" value="skip">Skip</button>
+        </span>
+      </form>
+      {% endfor %}
+    </section>
+    {% endif %}
+  </div>
+
+  <div data-region="heading">
+    {% if board.cards %}<div class="row spread"><h2>Your cards</h2>
+      <small>{% if board.approved %}{{ board.approved }} approved · {% endif %}{{ board.ready }} of {{ board.cards|length }} ready{% if board.more_cards %} · {{ board.more_cards }} more after these{% endif %}</small></div>
+    <p><a href="{{ url_for('ask_ai') }}">Better pictures with ChatGPT or Claude</a></p>
+    {% elif not board.decisions and not board.busy %}
+    <p class="empty">{% if board.paste %}All done. Paste more words whenever you like.{% else %}New words become cards here. Words you already have are left out.{% endif %}</p>
+    {% endif %}
+  </div>
+  <div id="cards">
+    {% for card in board.cards %}
+    {% set clips = {} %}{% for asset in card.assets if not asset.stale %}{% set _ = clips.update({asset.slot: asset.digest}) %}{% endfor %}
+    {% macro play(slot, name) %}{% if clips[slot] %}<button type="button" class="icon" data-play="{{ url_for('media_preview', digest=clips[slot]) }}" aria-label="Play {{ name }}">▶</button>{% endif %}{% endmacro %}
+    <article class="card" id="card-{{ card.id }}" data-id="{{ card.id }}" data-revision="{{ card.revision }}">
+      <form action="{{ url_for('card_save', draft_id=card.id) }}" method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="card-top">
+          <span data-part="pick"><input type="checkbox" name="selected" form="send-form" value="{{ card.id }}:{{ card.revision }}" aria-label="Add {{ card.fields.term }} to Anki"{% if card.kind == 'ready' and not card.stage %} checked{% else %} disabled{% endif %}></span>
+          <input class="word" name="term" value="{{ card.fields.term }}" aria-label="Word" autocomplete="off">
+          <input class="ipa" name="ipa" value="{{ card.fields.ipa }}" aria-label="Pronunciation" autocomplete="off" spellcheck="false">
+          <span data-part="play-term">{{ play('audio', card.fields.term) }}</span>
+          <button type="button" class="secondary small" data-review>Review</button>
+          <button type="button" class="icon" data-remove="{{ url_for('card_remove', draft_id=card.id) }}" data-restore="{{ url_for('card_restore', draft_id=card.id) }}" aria-label="Remove {{ card.fields.term }}" title="Remove">✕</button>
+        </div>
+        <div class="card-body">
+          <div class="card-text">
+            <div class="line"><textarea name="answer" rows="1" placeholder="Meaning" aria-label="Meaning of {{ card.fields.term }}">{{ card.fields.answer }}</textarea><span data-part="play-answer">{{ play('audio_meaning', 'the meaning') }}</span></div>
+            <div class="line"><textarea name="example" rows="1" placeholder="Example" aria-label="Example for {{ card.fields.term }}">{{ card.fields.example }}</textarea><span data-part="play-example">{{ play('audio_example', 'the example') }}</span></div>
+          </div>
+          <span data-part="picture" data-prompt="{{ card.field_meta.get('image', {}).get('prompt') or '' }}" data-prompt-source="{{ card.field_meta.get('image', {}).get('prompt_source') or '' }}">{% if clips.image %}<img class="thumb" src="{{ url_for('media_preview', digest=clips.image) }}" alt="Picture for {{ card.fields.term }}" data-review>{% endif %}</span>
+        </div>
+        <div data-part="note" data-approved="{{ 'yes' if card.state == 'approved' else 'no' }}" data-stage="{{ card.stage or '' }}" data-record="{{ 'yes' if card.can_record else 'no' }}">
+          <small>{% if card.stage %}<span class="spinner tiny"></span>{{ card.stage }}{% elif card.kind not in ('ready','meaning') %}<span class="warn">{{ card.message }}</span>{% elif card.kind == 'meaning' %}Needs a meaning{% elif card.state == 'approved' %}<span class="saved">Approved</span>{% elif card.field_meta.get('answer', {}).source == 'local-model' %}Written by local AI{% elif card.field_meta.get('answer', {}).source == 'external' %}From ChatGPT or Claude{% elif card.field_meta.get('answer', {}).source == 'glossary' %}Meaning from {{ card.field_meta.answer.source_name }}{% endif %}{% if card.purpose %} · {{ card.purpose }}{% endif %}{% if card.trouble and not card.stage %} <span class="warn">{{ card.trouble }}</span>{% endif %}</small></div>
+        <p class="error" data-error role="alert" hidden></p>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div data-region="send" class="sendbar"{% if not board.cards %} hidden{% endif %}>
+    {% set d = board.destination %}
+    {% if anki.state == 'off' %}
+      <p>Your cards are saved here. <a href="{{ url_for('anki_settings') }}">Connect Anki</a> to add them.</p>
+    {% elif anki.state == 'setup' %}
+      <p>One short setup, then this is one click.</p><a class="button" href="{{ url_for('anki_settings') }}">Connect Anki</a>
+    {% elif not d.target %}
+      <p>Choose how new cards should look.</p><a class="button" href="{{ url_for('anki_settings') }}">Choose a note type</a>
+    {% else %}
+      {% set blocked = (board.sending and board.sending.active) or anki.profile == 'other' %}
+      {% if board.writes %}<p><small>You choose the deck in the next step.</small></p>
+      <form class="inline" action="{{ url_for('send_review') }}" method="post" id="send-form"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <button id="send-button" data-blocked="{{ 'yes' if blocked else 'no' }}" data-all="{{ board.ready_all }}"{% if not board.ready_all or blocked %} disabled{% endif %}>Add {{ board.ready }} card{{ '' if board.ready == 1 else 's' }} to Anki</button></form>
+      {% else %}<p><small>Anki is connected read-only, so cards can't be added yet.</small></p>{% endif %}
+    {% endif %}
+  </div>
+</div>

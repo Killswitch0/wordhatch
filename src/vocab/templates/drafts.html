@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Preparation · Wordhatch{% endblock %}
+{% block main %}
+  <p><a href="{{ url_for('settings') }}">← Settings</a></p>
+  <h1>Bulk card tools</h1>
+  {% include 'audio_progress.html' %}
+  <nav class="filters">{% for filter in ['all','draft','approved','rejected','exported'] %}<a href="{{ url_for('drafts_page', state=filter, batch=batch_id) }}"{% if filter == state %} aria-current="page"{% endif %}>{{ filter|capitalize }}</a>{% endfor %}</nav>
+  <form class="inline" method="get" action="{{ url_for('drafts_page') }}">
+    <input type="hidden" name="state" value="{{ state }}">
+    <label for="draft-batch">From paste</label><select name="batch" id="draft-batch"><option value="">All pastes</option>
+      {% if batch_id and batch_id not in captures|map(attribute='batch_id')|list %}<option selected value="{{ batch_id }}">Paste {{ batch_id }}</option>{% endif %}
+      {% for capture in captures %}<option value="{{ capture.batch_id }}"{% if batch_id == capture.batch_id %} selected{% endif %}>Paste {{ capture.batch_id }} · {{ capture.received_at|utc }}</option>{% endfor %}
+    </select><button class="secondary">Filter</button>
+  </form>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% if outcomes is not none %}<article role="status">{% for id,message in outcomes %}<p>Draft {{ id }} · {{ message }}</p>{% else %}<p>No drafts selected.</p>{% endfor %}</article>{% endif %}
+  <form action="{{ url_for('batch_approve') }}" method="post" id="draft-selection" data-keyboard-list>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="state" value="{{ state }}">
+    <input type="hidden" name="batch" value="{{ batch_id or '' }}">
+    <input type="hidden" name="selection_fingerprint" value="{{ selection_fingerprint }}">
+    {# Enter presses the first submit button. A disabled one keeps it from acting on selected cards. #}
+    <button disabled hidden></button>
+    <div class="actions"><button type="button" class="secondary" id="select-visible">Select visible drafts</button>
+      <button>Approve selected</button><button formaction="{{ url_for('export_prepare') }}">Preview export</button></div>
+    <label><input type="checkbox" name="scope" value="matching"> Act on all {{ match_count }} matching editable drafts</label>
+    <details><summary>Fill blank fields from local glossary</summary>
+      <label><input type="checkbox" name="include_example" value="yes"> Include a blank example from the same entry when available</label>
+      <button formaction="{{ url_for('glossary_preview_fill') }}" class="secondary">Preview unique glossary matches</button>
+    </details>
+    {% if audio_enabled %}<button formaction="{{ url_for('generate_audio_batch') }}" class="secondary">Generate selected audio</button>{% endif %}
+    {% if catalog.decks %}
+    <details><summary>Assign an Anki target to selected drafts</summary>
+      {% if catalog.finished_at %}<small>Catalog refreshed {{ catalog.finished_at|utc }}</small>{% endif %}
+      <label>Deck <select name="deck_id"><option value="">Choose deck</option>{% for deck in catalog.decks if deck.kind == 'normal' %}<option value="{{ deck.id }}">{{ deck.name }}</option>{% endfor %}</select></label>
+      <label>Note type <select name="note_type_id"><option value="">Choose type</option>{% for type in catalog.note_types if type.kind == 'normal' %}<option value="{{ type.id }}" data-vocabulary-field="{{ type.vocabulary_field }}" data-fields="{{ type.fields|tojson|forceescape }}">{{ type.name }} · {{ type.language }} · Term: {{ type.vocabulary_field }} ({{ type.fields|join(', ') }})</option>{% endfor %}</select></label>
+      <datalist id="target-fields"></datalist>
+      {% for name in ['term','answer','example'] %}<label>{{ name|capitalize }} field <input name="map_{{ name }}" list="target-fields"></label>{% endfor %}
+      <label><input type="checkbox" name="default_target" value="yes"> Use this note type and these fields for future drafts</label>
+      <button formaction="{{ url_for('batch_target') }}">Assign target</button>
+    </details>
+    {% endif %}
+    {% for draft in drafts %}
+      <article class="entry">
+        <div>{% if draft.state in ['draft','approved'] %}<input type="checkbox" name="selected" value="{{ draft.id }}:{{ draft.revision }}" aria-label="Select {{ draft.display }}">{% endif %}
+        <a id="draft-row-{{ draft.id }}" data-keyboard-row href="{{ url_for('editor_page', draft_id=draft.id, batch=batch_id) }}"><strong>{{ draft.fields.term }}</strong></a>
+        <span class="badge">{{ draft.state }}</span>
+        <p>{{ draft.fields.answer or 'Awaiting answer' }}</p><small>{{ draft.purpose or 'Default purpose' }} · revision {{ draft.revision }}</small></div>
+      </article>
+    {% else %}<p>No drafts for this filter.</p>{% endfor %}
+  </form>
+  <div class="actions">
+    {% if page_number %}<a href="{{ url_for('drafts_page', state=state, batch=batch_id, page=page_number-1) }}">Previous</a>{% endif %}
+    {% if more %}<a href="{{ url_for('drafts_page', state=state, batch=batch_id, page=page_number+1) }}">Next</a>{% endif %}
+  </div>
+{% endblock %}

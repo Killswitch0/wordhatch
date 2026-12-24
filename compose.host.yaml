@@ -1,0 +1,10 @@
+# Opt-in only after Docker Desktop host networking has been enabled and validated.
+services:
+  app:
+    network_mode: host
+    ports: !reset []
+    environment:
+      VOCAB_BIND_HOST: "127.0.0.1"
+      VOCAB_ANKI_HOST: "127.0.0.1"
+      VOCAB_DMR_HOST: "127.0.0.1"
+      VOCAB_DRAW_THINGS_HOST: "127.0.0.1"

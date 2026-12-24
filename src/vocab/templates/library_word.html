@@ -1,0 +1,24 @@
+{% set card = word.card %}
+<div id="word" data-term="{{ word.id }}" data-card="{{ card.id if card else '' }}" data-revision="{{ card.revision if card else '' }}" data-busy="{{ 'yes' if word.kind == 'busy' else 'no' }}">
+  <p><small class="state {{ word.kind }}">{% if word.kind == 'busy' %}<span class="spinner tiny"></span>{% endif %}{{ word.status }}</small>{% if word.decks %} <small>· {{ word.decks|join(', ') }}</small>{% endif %}{% if card and card.purpose %} <small>· {{ card.purpose }}</small>{% endif %}</p>
+  {% if word.open %}
+  {% macro again(part, text) %}<button type="button" class="link" data-again="{{ part }}">{{ text }}</button>{% endmacro %}
+  <label for="word-term">Word</label><input id="word-term" name="term" value="{{ card.fields.term }}" autocomplete="off">
+  <label for="word-ipa">Pronunciation</label><input id="word-ipa" name="ipa" value="{{ card.fields.ipa }}" autocomplete="off" spellcheck="false">
+  <div class="field-head"><label for="word-answer">Meaning</label>{% if can_write %}{{ again('answer', 'New version') }}{% endif %}</div>
+  <textarea id="word-answer" name="answer" rows="3">{{ card.fields.answer }}</textarea>
+  <div class="field-head"><label for="word-example">Example</label>{% if can_write %}{{ again('example', 'New version') }}{% endif %}</div>
+  <textarea id="word-example" name="example" rows="3">{{ card.fields.example }}</textarea>
+  <div class="row">{% if can_draw %}{{ again('image', 'New picture' if word.picture else 'Draw a picture') }}{% endif %}{% if can_record %}{{ again('audio', 'Record again' if word.clips else 'Record audio') }}{% endif %}
+    <a href="{{ url_for('editor_page', draft_id=card.id) }}">Tags, own files and more</a><button type="button" class="link" data-remove>Remove card</button></div>
+  {% else %}
+  <h2>{{ word.display }}{% if card and card.fields.ipa %} <small class="ipa">{{ card.fields.ipa }}</small>{% endif %}</h2>
+  {% if card %}<p>{{ card.fields.answer }}</p>{% if card.fields.example %}<p><em>{{ card.fields.example }}</em></p>{% endif %}{% endif %}
+  {% if word.can_add_again %}
+    <p>{{ 'You deleted this note in Anki.' if word.end_reason == 'removed_note' else 'The word on this note was changed in Anki.' }} {% if card %}A new card starts with the same text, picture and audio.{% endif %}</p>
+    <div class="row"><button type="button" data-add-again>Add it again</button></div>
+  {% elif word.current %}<p><small>{% if card %}This card is in Anki. Edit it there.{% else %}This word came from Anki. Its meaning is only there.{% endif %}</small></p>
+  {% elif card and card.state == 'rejected' and not word.ignored_at %}<div class="row"><button type="button" class="secondary" data-restore>Bring the card back</button></div>{% endif %}
+  {% endif %}
+  <p><small>{% if word.last_met %}Added {{ word.first_met|ago }}{% if word.encounters > 1 %} · pasted {{ word.encounters }} times, last {{ word.last_met|ago }}{% endif %} · {% endif %}<a href="{{ url_for('term_page', term_id=word.id) }}">Everything about this word</a></small></p>
+</div>

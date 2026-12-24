@@ -1,0 +1,26 @@
+<label for="language">Language of the words</label>
+<input id="language" name="language" value="{{ language or 'en' }}" required maxlength="20">
+<label for="mode">Format</label>
+<select id="mode" name="mode">
+  {% for value,label in [('lines','One word or phrase per line'),('comma','Comma-separated list'),('semicolon','Semicolon-separated list'),('tab','Tab-separated list'),('csv','CSV table'),('tsv','TSV table'),('ai','Answer from ChatGPT or Claude (JSON)'),('anki','Anki export (words I already have)')] %}
+  <option value="{{ value }}"{% if form_options is defined and form_options.get('mode') == value %} selected{% endif %}>{{ label }}</option>
+  {% endfor %}
+</select>
+<details>
+  <summary>Columns, sources and Anki exports</summary>
+  <fieldset><legend>Words I already have in Anki</legend>
+    <label><input type="checkbox" name="historical_anki" value="yes"{% if form_options is defined and form_options.get('historical_anki') == 'yes' %} checked{% endif %}> Remember these as words I already have. Don't make cards.</label>
+    <label><input type="checkbox" name="historical_html" value="yes"{% if form_options is defined and form_options.get('historical_html') == 'yes' %} checked{% endif %}> Remove Anki's HTML formatting</label>
+    <small>You can check the result before it is saved.</small>
+  </fieldset>
+  <label><input type="checkbox" name="literal_quotes" value="yes"{% if form_options is defined and form_options.get('literal_quotes') == 'yes' %} checked{% endif %}> Treat quotes as normal text in lists and tables</label>
+  <label><input type="checkbox" name="header" value="yes"{% if form_options is defined and form_options.get('header') == 'yes' %} checked{% endif %}> First row is a header</label>
+  <label for="column_term">Word is in column number</label>
+  <input id="column_term" name="column_term" type="number" min="1" max="200" value="{{ form_options.get('column_term','1') if form_options is defined else '1' }}">
+  {% for name in ['sentence', 'title', 'url', 'date', 'notes'] %}
+    <label for="column_{{ name }}">{{ name|capitalize }} column (optional)</label>
+    <input id="column_{{ name }}" name="column_{{ name }}" type="number" min="1" max="200" value="{{ form_options.get('column_' ~ name,'') if form_options is defined else '' }}">
+    <label for="{{ name }}">{{ name|capitalize }} for every word (optional)</label>
+    <input id="{{ name }}" name="{{ name }}" value="{{ form_options.get(name,'') if form_options is defined else '' }}">
+  {% endfor %}
+</details>

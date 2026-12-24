@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Anki setup · Wordhatch{% endblock %}
+{% block main %}
+    <p><a href="{{ url_for('settings') }}">← Settings</a></p>
+    <h1>{{ 'Anki setup' if binding else 'Connect Anki' }}</h1>
+    {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+    {% if not enabled %}
+      <p>This copy of the app was started without Anki. You can keep adding words. Nothing is lost.</p>
+      <p>To connect, open Anki with the AnkiConnect add-on and start the app with <code>VOCAB_ANKI_MODE=write</code>. The README has the full command.</p>
+      {% if anki_error %}<p class="error">{{ anki_error }}</p>{% endif %}
+    {% elif catalog %}
+      {% set previous = proposed if proposed else (binding if binding and binding.profile == profile else none) %}
+      {% if projection %}<article><strong>Preview</strong>
+        <p>{{ projection.mapped }} mapped · {{ projection.excluded }} excluded · {{ projection.unresolved }} unresolved · {{ projection.outside }} outside scope · {{ projection.unknown }} uncertain memberships · {{ projection.reviewed }} reviewed notes</p>
+        <small>Nothing is saved yet.</small></article>{% endif %}
+      <form action="{{ url_for('anki_mapping') }}" method="post" id="anki-setup">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="profile" value="{{ profile }}">
+        <input type="hidden" name="binding_revision" value="{{ binding.revision if binding else 0 }}">
+        <p>Setting up the Anki profile <strong>{{ profile }}</strong>. These are our best guesses. Change them only if they look wrong.</p>
+        <label for="setup-type">Make new cards with this note type</label>
+        <select id="setup-type" name="note_type_id">{% for type in catalog if type.id in guess.usable %}<option value="{{ type.id }}"{% if type.id == guess.note_type %} selected{% endif %}>{{ type.name }}</option>{% endfor %}</select>
+        <p><small>Your decks are only read here, to find words you already have. You choose the deck for new cards each time you add them, and a new deck is the normal choice.</small></p>
+        <details{% if projection %} open{% endif %}><summary>Fields and duplicate checks</summary>
+        <p><small>For each note type, choose the field that holds the word. The app compares new words with it.</small></p>
+        {% for type in catalog %}
+        {% set mapping = previous.mappings.get(type.id, {}) if previous else guess.mappings[type.id] %}
+        {% set fields = guess.fields[type.id] %}
+        <fieldset>
+          <legend>{{ type.name }} <small>{{ type.count }} note{{ '' if type.count == 1 else 's' }}</small></legend>
+          <label for="field_{{ type.id }}">Word is in</label>
+          <select name="field_{{ type.id }}" id="field_{{ type.id }}">
+            <option value="">Not decided</option>
+            <option value="__exclude__"{% if mapping.exclude %} selected{% endif %}>Don't check these notes</option>
+            {% for field in type.fields %}<option value="{{ field.name }}"{% if mapping.field == field.name %} selected{% endif %}>{{ field.name }}</option>{% endfor %}
+          </select>
+          {% if mapping.field and mapping.field not in type.fields|map(attribute='name')|list %}<p class="error">The field {{ mapping.field }} is gone. Choose another one.</p>{% endif %}
+          {% if type.id in guess.usable %}
+          {% for name,label in [('answer','Meaning goes in'),('example','Example goes in'),('ipa','Pronunciation (IPA) goes in'),('image','Picture goes in'),('audio','Word audio goes in'),('audio_meaning','Meaning audio goes in'),('audio_example','Example audio goes in')] %}
+          <label for="{{ name }}_{{ type.id }}">{{ label }}</label>
+          <select name="{{ name }}_{{ type.id }}" id="{{ name }}_{{ type.id }}">{% if name != 'answer' %}<option value="">{{ 'Same field as the meaning' if name in ('example','image','audio') else 'Not used' }}</option>{% endif %}
+            {% for field in type.fields %}<option value="{{ field.name }}"{% if fields[name] == field.name %} selected{% endif %}>{{ field.name }}</option>{% endfor %}</select>
+          {% endfor %}
+          {% endif %}
+          <details><summary>More for {{ type.name }}</summary>
+            <label for="language_{{ type.id }}">Language of these words</label>
+            <input name="language_{{ type.id }}" id="language_{{ type.id }}" value="{{ mapping.language or default_language }}">
+            <label for="mode_{{ type.id }}">Read the word from</label>
+            <select name="mode_{{ type.id }}" id="mode_{{ type.id }}"><option value="text"{% if mapping.mode == 'text' %} selected{% endif %}>The whole field</option><option value="cloze"{% if mapping.mode == 'cloze' %} selected{% endif %}>One cloze gap</option></select>
+            {% if type.sample %}<p><strong>First note</strong></p>{% for name, value in type.sample.items() %}<p><small>{{ name }}</small></p><pre>{{ value }}</pre>{% endfor %}{% endif %}
+          </details>
+          {% if projection %}{% set summary = projection.types[type.id] %}
+            <p>{{ summary.mapped }} mapped · {{ summary.excluded }} excluded · {{ summary.unresolved }} unresolved</p>
+            {% for sample in summary.samples %}<article><pre>{{ sample.raw }}</pre><p>Vocabulary · {{ sample.term }}</p></article>{% endfor %}
+          {% endif %}
+        </fieldset>
+        {% endfor %}
+        <fieldset><legend>Which decks to check</legend>
+          <label class="check"><input type="checkbox" name="scope_enabled" value="yes"{% if previous and previous.included_decks is not none %} checked{% endif %}> Only check the decks ticked below</label>
+          <label class="check"><input type="checkbox" name="scope_children" value="yes"> Include their subdecks</label>
+          {% for deck in deck_catalog if deck.kind == 'normal' %}
+          <label class="check"><input type="checkbox" name="scope_deck" value="{{ deck.id }}"{% if previous and previous.included_decks and deck.id in previous.included_decks %} checked{% endif %}> {{ deck.name }}</label>
+          {% endfor %}
+        </fieldset>
+        {% if same_profile %}<label class="check"><input type="checkbox" name="replace_source" value="yes"{% if replace_source %} checked{% endif %}> This profile now holds a different Anki collection. Keep the old history.</label>{% endif %}
+        <div class="row"><button class="secondary" name="action" value="preview">Preview</button></div>
+        </details>
+        <div class="row"><button name="action" value="save">Save and check Anki</button></div>
+      </form>
+    {% elif open_profile %}
+      <p>Anki has the profile <strong>{{ open_profile }}</strong> open.</p>
+      <form class="inline" action="{{ url_for('anki_preview') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="profile" value="{{ open_profile }}"><button>Use this profile</button></form>
+      <p><small>{% if binding %}The setup and word history of {{ binding.profile }} stay saved. {% endif %}To use another one, switch profiles in Anki and reload this page.</small></p>
+    {% elif binding %}
+      <p>{{ 'Connected to the profile' if profile_state == 'connected' else 'Anki is not answering. The last profile was' }} <strong>{{ binding.profile }}</strong>.</p>
+      <div class="row">
+        <form class="inline" action="{{ url_for('anki_refresh') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Check Anki now</button></form>
+        <form class="inline" action="{{ url_for('anki_preview') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="profile" value="{{ binding.profile }}"><button class="secondary">Change note type or fields</button></form>
+      </div>
+      <p><small>To use another profile, open it in Anki (File → Switch Profile). The app follows. A new profile needs this setup once.</small></p>
+    {% else %}
+      <p>{{ connect_error or 'Anki is not answering.' }}</p>
+      <p>Check that Anki is open and that the AnkiConnect add-on is installed and up to date.</p>
+      <p><a class="button" href="{{ url_for('anki_settings') }}">Try again</a></p>
+    {% endif %}
+    {% if scan is defined and scan %}
+      <h2>Last check</h2>
+      <p>{{ 'Finished ' ~ scan.last_complete|ago if scan.state == 'complete' else 'The last check failed. Earlier results are kept.' if scan.state == 'failed' else 'Checking now.' }}</p>
+      {% if current_scan %}<p>{{ scan.counts.mapped }} notes compared · {{ scan.counts.excluded }} left out · {{ scan.counts.unresolved }} unclear</p>
+      {% if scan.counts.scope_unknown %}<p class="error">{{ scan.counts.scope_unknown }} uncertain deck memberships. Review the selected deck scope or refresh after resolving filtered-card membership.</p>{% endif %}
+      {% if issues %}
+        <h2>Notes without a clear word</h2>
+        <p>Give the word for a note, or leave it out of duplicate checks. This never changes Anki.</p>
+        <form class="inline" action="{{ url_for('anki_skip_unreadable') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Leave them all out</button></form>
+        <form action="{{ url_for('anki_note_exclusions') }}" method="post" id="bulk-note-exclusion">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ binding.revision }}"><input type="hidden" name="scan_id" value="{{ scan.id }}">
+          <label for="exclusion-reason">Why leave the ticked notes out?</label><textarea id="exclusion-reason" name="reason" required maxlength="1000" rows="2"></textarea>
+          <button class="secondary">Leave ticked notes out</button>
+        </form>
+        {% for note_id, message in issues %}
+        {% set detail = issue_details.get(note_id, {}) %}
+        <article>
+          <strong>Note {{ note_id }}</strong> · {{ detail.type_name or 'Unresolved type' }}
+          <p>{{ message }}{% if detail.field %} · {{ detail.field }}{% endif %}</p>
+          {% if detail.decks %}<small>{{ detail.decks|join(', ') }}</small>{% endif %}
+          {% if detail.preview is not none and detail.preview is defined %}<pre>{{ detail.preview or 'Empty field' }}{% if detail.preview_truncated %}…{% endif %}</pre>{% endif %}
+          {% if detail.fingerprint %}
+          <label><input type="checkbox" form="bulk-note-exclusion" name="note_id" value="{{ note_id }}"> Select note {{ note_id }} for exclusion</label>
+          <details><summary>Decide for this note</summary>
+            <form action="{{ url_for('anki_note_resolution', note_id=note_id) }}" method="post">
+              <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ binding.revision }}"><input type="hidden" name="scan_id" value="{{ scan.id }}">
+              <label>The word<input name="term" maxlength="32768"></label>
+              <label>Reason<textarea name="reason" rows="2" required maxlength="1000"></textarea></label>
+              <button name="action" value="term">Save this word</button>
+              <button class="secondary" name="action" value="exclude">Leave this note out</button>
+              <p><small>Records a local vocabulary decision for the current field contents and card scope.</small></p>
+            </form>
+          </details>
+          {% else %}<p><small>Refresh the scan or resolve the note type mapping and deck scope.</small></p>{% endif %}
+        </article>
+        {% endfor %}
+      {% endif %}
+      {% else %}<p>Check Anki again to see the current result.</p>{% endif %}
+    {% endif %}
+    {% if resolutions is defined and resolutions %}
+      <h2>Your earlier decisions</h2>
+      {% for note_id,resolution in resolutions %}
+      <article><strong>Note {{ note_id }} · {{ 'Mapped to ' ~ resolution.term if resolution.action == 'term' else 'Excluded' }}</strong>
+        <p>{{ resolution.field }} · {{ resolution.reason }}</p>
+        <small>{{ resolution.at|utc }} · {{ 'Applied in latest scan' if note_id in active_resolutions else 'Application awaits matching evidence' }}</small>
+        <form class="inline" action="{{ url_for('anki_note_resolution', note_id=note_id) }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ binding.revision }}">
+          <button class="secondary" name="action" value="restore">Undo</button>
+        </form>
+      </article>
+      {% endfor %}
+    {% endif %}
+    {% if review_page is defined and (review_page or review_more) %}<nav class="actions" aria-label="Note review pages">
+      {% if review_page %}<a href="{{ url_for('anki_settings', page=review_page-1) }}">Previous</a>{% endif %}
+      {% if review_more %}<a href="{{ url_for('anki_settings', page=review_page+1) }}">Next</a>{% endif %}
+    </nav>{% endif %}
+{% endblock %}

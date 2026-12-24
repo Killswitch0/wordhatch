@@ -1,0 +1,60 @@
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    platform: linux/arm64
+    stop_grace_period: 60s
+    environment:
+      VOCAB_ANKI_MODE: "${VOCAB_ANKI_MODE:-disabled}"
+      VOCAB_ANKI_HOST: "${VOCAB_ANKI_HOST:-host.docker.internal}"
+      VOCAB_ANKI_MEDIA: "${VOCAB_ANKI_MEDIA:-disabled}"
+      VOCAB_ANKI_TEST_PROFILE: "${VOCAB_ANKI_TEST_PROFILE:-}"
+      VOCAB_ANKI_TEST_SENTINEL: "${VOCAB_ANKI_TEST_SENTINEL:-}"
+      VOCAB_DMR_MODEL: "${VOCAB_DMR_MODEL:-}"
+      VOCAB_DMR_REVISION: "${VOCAB_DMR_REVISION:-}"
+      VOCAB_PIPER_MODEL: "${VOCAB_PIPER_MODEL:-}"
+      VOCAB_PIPER_LANGUAGE: "${VOCAB_PIPER_LANGUAGE:-en}"
+      VOCAB_DRAW_THINGS_MODEL: "${VOCAB_DRAW_THINGS_MODEL:-}"
+      VOCAB_DRAW_THINGS_REVISION: "${VOCAB_DRAW_THINGS_REVISION:-}"
+      VOCAB_DRAW_THINGS_LOCAL: "${VOCAB_DRAW_THINGS_LOCAL:-disabled}"
+      VOCAB_DRAW_THINGS_SAMPLER: "${VOCAB_DRAW_THINGS_SAMPLER:-}"
+      VOCAB_DRAW_THINGS_STEPS: "${VOCAB_DRAW_THINGS_STEPS:-12}"
+      VOCAB_DRAW_THINGS_GUIDANCE: "${VOCAB_DRAW_THINGS_GUIDANCE:-4}"
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - registry:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import http.client; c=http.client.HTTPConnection('127.0.0.1', 8787, timeout=2); c.request('GET', '/health'); assert c.getresponse().status == 200"
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    platform: linux/arm64
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  registry:
+    name: "${VOCAB_VOLUME_NAME:-vocab_registry}"

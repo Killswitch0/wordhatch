@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Add words · Wordhatch{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='home.js') }}" defer></script>{% endblock %}
+{% block main %}
+    <form action="{{ url_for('capture') }}" method="post" enctype="multipart/form-data" id="capture-form" class="capture">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="identifier" value="{{ identifier }}">
+      <h1><label for="text">What did you learn today?</label></h1>
+      <textarea id="text" name="text" rows="4" autofocus placeholder="Paste words or phrases, one per line">{{ raw_text }}</textarea>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <div class="row">
+        <button type="submit">Add words</button>
+        <small class="hint">⌘ Enter</small>
+        <button type="button" class="secondary" id="split-text" hidden></button>
+        <button type="button" class="secondary" id="ask-words" data-ask-ai hidden>Copy request for ChatGPT or Claude</button>
+      </div>
+      <p id="ai-note" role="status" hidden></p>
+      {% if board and board.describe.options %}
+      <input type="hidden" name="describe_offered" value="yes">
+      {% set describe = board.describe %}
+      <div class="check-row"><label class="check"><input type="checkbox" name="describe" value="yes"{% if describe.wanted %} checked{% endif %}> Get meanings and picture descriptions from{% if describe.options|length == 1 %} {{ describe.options.values()|first }}{% endif %}</label>
+        {% if describe.options|length > 1 %}<select name="assistant" aria-label="Assistant">{% for value, name in describe.options.items() %}<option value="{{ value }}"{% if value == describe.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}</div>
+      {% elif board and not board.can_write %}
+      <p><small>No AI is connected, so you write the meanings yourself. <a href="{{ url_for('settings') }}#writer">Connect one</a></small></p>
+      {% elif board and board.describe.local %}
+      <p><small>The local AI on this Mac writes meanings and picture descriptions. <a href="{{ url_for('settings') }}#writer">Change</a></small></p>
+      {% endif %}
+      {% if board and board.can_automate %}
+      <label class="check"><input type="checkbox" name="automatic" value="yes"{% if form_options.automatic %} checked{% endif %}> Automatically export to Anki when generation is complete</label>
+      {% endif %}
+      <details{% if form_options %} open{% endif %}><summary>Import a file or a table</summary>
+        <label for="file">Text, CSV, TSV or JSON file, up to 512 KB</label>
+        <input type="file" id="file" name="file" accept=".txt,.csv,.tsv,.json,text/plain,text/csv,text/tab-separated-values,application/json">
+        {% include 'import_options.html' %}
+      </details>
+    </form>
+    {% if board %}{% include 'board.html' %}{% endif %}
+    <dialog id="review" aria-label="Review card">
+      <div class="review">
+        <div class="review-card">
+          <div class="tabs"><button type="button" data-side="front" aria-pressed="false">Front</button><button type="button" data-side="back" aria-pressed="true">Back</button></div>
+          <iframe id="face" sandbox="allow-same-origin" title="How the card will look in Anki"></iframe>
+        </div>
+        <form class="review-form inline" method="dialog">
+          <div class="row spread"><small id="review-place"></small><button class="icon" value="close" aria-label="Close">✕</button></div>
+          <label for="review-term">Word</label><input id="review-term" data-field="term" autocomplete="off">
+          <label for="review-ipa">Pronunciation</label><input id="review-ipa" data-field="ipa" autocomplete="off" spellcheck="false">
+          <div class="field-head"><label for="review-answer">Meaning</label>{% if board and board.can_write %}<button type="button" class="link" data-again="answer">New version</button>{% endif %}</div>
+          <textarea id="review-answer" data-field="answer" rows="3"></textarea>
+          <div class="field-head"><label for="review-example">Example</label>{% if board and board.can_write %}<button type="button" class="link" data-again="example">New version</button>{% endif %}</div>
+          <textarea id="review-example" data-field="example" rows="3"></textarea>
+          <div class="field-head" id="record-again" hidden><strong>Audio</strong><button type="button" class="link" data-again="audio">Record again</button></div>
+          <div class="field-head"><strong>Picture</strong>
+            <span class="row"><button type="button" class="link" data-again="image">New picture</button>
+            <button type="button" class="link" id="own-picture">Use my own</button><button type="button" class="link" id="no-picture">Remove</button></span></div>
+          <input type="file" id="picture-file" accept="image/*" hidden>
+          <label for="review-prompt">Picture description <small id="review-prompt-source"></small></label>
+          <textarea id="review-prompt" rows="6" maxlength="1800" placeholder="No picture description yet"></textarea>
+          <small>A changed description is drawn right away. Empty it to undo your changes.</small>
+          <p id="review-note" role="status"></p>
+          <p><a id="review-details">Tags, own audio and more</a></p>
+          <div class="row spread"><span class="row"><button type="button" class="secondary" data-step="-1" aria-label="Previous card">←</button><button type="button" class="secondary" data-step="1" aria-label="Next card">→</button></span>
+            <button type="button" id="approve-card">Approve and next</button></div>
+          <small>⌘ Enter approves. Outside a text box: ← → move, Space flips, P plays.</small>
+        </form>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+{% endblock %}

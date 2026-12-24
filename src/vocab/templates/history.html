@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Everything you pasted · Wordhatch{% endblock %}
+{% block main %}
+  <p><a href="{{ url_for('settings') }}">← Settings</a></p>
+  <h1>Everything you pasted</h1>
+  {% for capture in captures %}
+    <article>
+      <a href="{{ url_for('batch_preview', batch_id=capture.batch_id) }}"><strong>Paste {{ capture.batch_id }}</strong></a>
+      <small>{{ capture.received_at|utc }} · {{ capture.source_kind }} · {{ 'superseded' if capture.superseded else 'awaiting preview' if not capture.confirmed_at else capture.state }} · {{ capture.encounters }} words</small>
+      {% if capture.parent_batch_id %}<p>Reinterprets <a href="{{ url_for('batch_preview', batch_id=capture.parent_batch_id) }}">paste {{ capture.parent_batch_id }}</a></p>{% endif %}
+      <pre>{{ capture.raw_text }}{% if capture.byte_count > 2000 %}…{% endif %}</pre>
+      {% if capture.issue_count %}<p>{{ capture.issue_count }} problems · <a href="{{ url_for('batch_preview', batch_id=capture.batch_id) }}">Look</a></p>{% endif %}
+      {% if capture.confirmed_at %}<a href="{{ url_for('encounters_page', batch=capture.batch_id) }}">What happened to each word</a> · <a href="{{ url_for('drafts_page', batch=capture.batch_id) }}">Cards</a>{% endif %}
+    </article>
+  {% else %}<p>Nothing here yet.</p>{% endfor %}
+  {% if page_number or more %}<nav aria-label="History pages" class="actions">
+    {% if page_number %}<a href="{{ url_for('capture_history', page=page_number-1) }}">Previous</a>{% endif %}
+    <span>Page {{ page_number+1 }}</span>
+    {% if more %}<a href="{{ url_for('capture_history', page=page_number+1) }}">Next</a>{% endif %}
+  </nav>{% endif %}
+{% endblock %}

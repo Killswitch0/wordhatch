@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Word log · Wordhatch{% endblock %}
+{% block main %}
+    <p><a href="{{ url_for('settings') }}">← Settings</a></p>
+    <h1>Word log</h1>
+    <p>Every word you pasted and what happened to it.</p>
+    <section data-keyboard-list>
+      <form class="inline" action="{{ url_for('encounters_page') }}" method="get">
+        <label for="inbox-state">Show</label>
+        <select id="inbox-state" name="state">
+          {% for value,label in [('all','All'),('new','New'),('review','Needs review'),('duplicate','Already seen'),('ignored','Ignored'),('superseded','Superseded')] %}
+          <option value="{{ value }}"{% if inbox_state == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <label for="inbox-batch">From</label>
+        <select id="inbox-batch" name="batch"><option value="">All pastes</option>
+          {% if inbox_batch and inbox_batch not in captures|map(attribute='batch_id')|list %}<option value="{{ inbox_batch }}" selected>Paste {{ inbox_batch }}</option>{% endif %}
+          {% for capture in captures %}<option value="{{ capture.batch_id }}"{% if inbox_batch == capture.batch_id %} selected{% endif %}>Paste {{ capture.batch_id }} · {{ capture.received_at|utc }}</option>{% endfor %}
+        </select>
+        <button class="secondary">Filter</button>
+      </form>
+      {% if inbox_batch %}<p><a href="{{ url_for('drafts_page', batch=inbox_batch) }}">Cards from this paste</a></p>{% endif %}
+      {% for row in occurrences %}
+        <article class="entry">
+          <div><a id="occurrence-row-{{ row.id }}" data-keyboard-row href="{{ url_for('occurrence_page', occurrence_id=row.id) }}"><strong>{{ row.display or row.raw_form }}</strong></a>
+            <span class="badge {{ row.decision.category }}">{{ row.decision.category }}</span>
+            {% if row.draft_state %}<span class="badge">{{ row.draft_state }}</span>{% endif %}
+            {% if row.state == 'superseded' %}<span class="badge">superseded</span>{% endif %}
+            {% if row.ignored_at %}<span class="badge">ignored</span>{% endif %}
+            <p>{{ row.decision.reason }}</p>
+            <small>{{ row.language or '?' }} · {{ row.key or 'Review original' }} · {{ row.locator }}</small>
+            <details><summary>Original input</summary><pre>{{ row.raw_form }}</pre></details>
+            {% if row.decision.draft_id %}<a href="{{ url_for('editor_page', draft_id=row.decision.draft_id, batch=inbox_batch) }}">Open draft</a>{% endif %}
+            {% if row.observations %}
+              <details><summary>Anki evidence</summary>
+                {% for observation in row.observations %}
+                  <p>{{ 'Last observed' if observation.current else 'Historical / coverage unknown' }} {{ observation.finished_at|utc }}{% if observation.in_scope is sameas false %} · Outside duplicate scope{% elif observation.in_scope is none %} · Scope uncertain{% endif %}</p>
+                  {% for card in observation.decks %}<small>{{ card.path }}{% if card.home %} · home {{ card.home.name }}{% elif card.kind == 'filtered' %} · home unknown{% endif %}</small><br>{% endfor %}
+                {% endfor %}
+              </details>
+            {% endif %}
+          </div>
+          {% if row.term_id %}
+          <form class="inline" action="{{ url_for('ignore', term_id=row.term_id) }}" method="post">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="secondary" name="action" value="{{ 'restore' if row.ignored_at else 'ignore' }}">{{ 'Restore' if row.ignored_at else 'Ignore' }}</button>
+          </form>
+          {% endif %}
+        </article>
+      {% else %}
+        <p class="empty">{{ 'Nothing here yet.' if inbox_state == 'all' and not inbox_batch and not inbox_page else 'No words match.' }}</p>
+      {% endfor %}
+      {% if inbox_page or inbox_more %}
+      <nav aria-label="Pages" class="actions">
+        {% if inbox_page %}<a href="{{ url_for('encounters_page', state=inbox_state, batch=inbox_batch, page=inbox_page-1) }}">Previous</a>{% endif %}
+        <span>Page {{ inbox_page+1 }}</span>
+        {% if inbox_more %}<a href="{{ url_for('encounters_page', state=inbox_state, batch=inbox_batch, page=inbox_page+1) }}">Next</a>{% endif %}
+      </nav>
+      {% endif %}
+    </section>
+{% endblock %}
