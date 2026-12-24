@@ -44,10 +44,13 @@ function patchCard(card, fresh) {
     }
     if (same(card.base, incoming)) card.dataset.revision = fresh.dataset.revision;
   }
+  const picture = card.querySelector(".thumb");
   for (const part of fresh.querySelectorAll("[data-part]")) {
     const old = card.querySelector(`[data-part="${part.dataset.part}"]`);
     if (old.outerHTML !== part.outerHTML) old.replaceWith(part);
   }
+  // A picture that arrives can narrow the text, which then needs more lines.
+  if (card.querySelector(".thumb") !== picture) card.querySelectorAll("textarea").forEach(grow);
   const box = card.querySelector("[name='selected']");
   box.checked = !box.disabled && !unticked.has(card.dataset.id);
 }
@@ -270,6 +273,7 @@ if (board()) {
   document.getElementById("capture-form").addEventListener("submit", () => {
     document.querySelectorAll("#cards .card").forEach((card) => { if (isDirty(card)) save(card); });
   });
+  window.addEventListener("resize", () => root.querySelectorAll(".card textarea").forEach(grow));
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) document.querySelectorAll("#cards .card").forEach((card) => { if (isDirty(card)) save(card); });
   });
