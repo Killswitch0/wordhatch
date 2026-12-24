@@ -20,7 +20,7 @@ One learner, one local registry, one explicitly selected Anki collection at a ti
 Vocabulary                                    Add words   Library   Settings
 What did you learn today?
 [ Paste words or phrases, one per line                                     ]
-[Add words]  ⌘ Enter                                 ▸ Import a file or a table
+[Add words]  ⌘ or Ctrl + Enter                       ▸ Import a file or a table
 ▸ Last paste: 12 words, 8 new, 3 you already have
 Your call   ran looks like a form of “run”, in Anki.   [Keep as a card] [Skip]
 Your cards                                                       7 of 8 ready

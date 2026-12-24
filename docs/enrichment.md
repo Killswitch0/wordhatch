@@ -28,7 +28,7 @@ The learner copies a request and pastes the answer, or Claude Code or Codex does
 
 ### Exchange with Claude Code or Codex
 
-`./vocab` starts a loop on the Mac if `claude` or `codex` is installed and signed in, which it checks with their own status commands. Before the page opens it tells the app what it found (`POST /describe/assistants`). The loop asks the app for work every five seconds, pipes the request into `claude -p` or `codex exec` and posts the answer back. Both start in an empty folder, without API keys and without the learner's settings. Claude Code runs with no tools. Codex has no such switch, so its tools are turned off one by one and its sandbox is read-only. Because its settings file is ignored, Codex uses its default model.
+`./vocab` starts a loop on the host if `claude` or `codex` is installed and signed in, which it checks with their own status commands. Before the page opens it tells the app what it found (`POST /describe/assistants`). The loop asks the app for work every five seconds, pipes the request into `claude -p` or `codex exec` and posts the answer back. Both start in an empty folder, without API keys and without the learner's settings. Claude Code runs with no tools. Codex has no such switch, so its tools are turned off one by one and its sandbox is read-only. Because its settings file is ignored, Codex uses its default model.
 
 | Step | Rule |
 |---|---|

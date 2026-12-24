@@ -103,7 +103,7 @@ def test_without_an_assistant_setup_asks_once_and_the_default_is_no(mac):
     assert code == 0 and "No AI is connected" in text and "open http" in mac.calls
     assert mac.run("setup", answer="y\n")[0] == 0 and "docker model pull hf.co/unsloth/Qwen3.5-9B" in mac.calls
     code, text = mac.run()
-    assert code == 0 and "the local AI on this Mac" in text and "No AI" not in text
+    assert code == 0 and "the local AI on this computer" in text and "No AI" not in text
 
 
 def test_qwen_can_be_added_later_and_is_downloaded_once(mac):
@@ -119,7 +119,7 @@ def test_qwen_can_be_added_later_and_is_downloaded_once(mac):
 def test_an_older_installation_keeps_its_qwen(mac):
     (mac.state / "local").write_text(QWEN + "\n", encoding="utf-8")
     code, text = mac.run("setup", answer="")
-    assert code == 0 and "the local AI on this Mac" in text and "[y/N]" not in text
+    assert code == 0 and "the local AI on this computer" in text and "[y/N]" not in text
     assert "model pull" not in mac.calls and "model rm" not in mac.calls
 
 

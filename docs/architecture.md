@@ -6,7 +6,7 @@
 flowchart LR
   UI[Local browser] -->|127.0.0.1 port 8787| Web
   subgraph Docker Desktop
-    subgraph One Linux ARM64 process
+    subgraph One Linux process
       Web[Flask and Waitress] --> Core[Capture, registry, drafts]
       Web --> Worker[Capture and delivery workers]
       Worker --> Core
@@ -16,20 +16,20 @@ flowchart LR
     Worker --> Data
     Worker -. optional .-> CPU[CPU media subprocess]
   end
-  Client -->|verified local route| AC[Mac AnkiConnect]
+  Client -->|verified local route| AC[Host AnkiConnect]
   AC --> Desktop[Anki Desktop]
-  Worker -. optional local inference .-> Mac[Host model runtime]
+  Worker -. optional local inference .-> Runtime[Host model runtime]
 ```
 
-Use a multi-stage Dockerfile with a pinned ARM64-compatible Python slim base and pinned uv build stage. Keep virtual environment path and interpreter compatible across stages. The base runtime installs only Flask and Waitress with their locked dependencies. The daily Kokoro image adds the Kokoro group. Separate Piper and eSpeak targets support optional voices. Copy only allowlisted project files. Use an allowlist build context, exclude runtime data and never mount the repository at runtime. Run as an unprivileged UID with a writable, pre-owned `/data` volume and bounded temporary storage. Test ownership on a fresh volume. Do not mount the Docker socket, host home, Anki files or credential paths. Drop unneeded capabilities. No privileged mode, public proxy, telemetry or startup model pull.
+Use a multi-stage Dockerfile with a pinned Python slim base for ARM64 and x86-64 and pinned uv build stage. Keep virtual environment path and interpreter compatible across stages. The base runtime installs only Flask and Waitress with their locked dependencies. The daily Kokoro image adds the Kokoro group. Separate Piper and eSpeak targets support optional voices. Copy only allowlisted project files. Use an allowlist build context, exclude runtime data and never mount the repository at runtime. Run as an unprivileged UID with a writable, pre-owned `/data` volume and bounded temporary storage. Test ownership on a fresh volume. Do not mount the Docker socket, host home, Anki files or credential paths. Drop unneeded capabilities. No privileged mode, public proxy, telemetry or startup model pull.
 
 The launcher uses Compose project `vocab` for routine use and `vocab-trial` for the in-memory trial. Both use the Kokoro override. Setup builds both project-tagged app images. The trial override replaces `/data` with tmpfs. Claude Code or Codex on the host supplies text, and the host stable-diffusion.cpp process pictures. Docker Model Runner with a local text model is optional. See [provider details](enrichment.md).
 
 Compose service `app` publishes **127.0.0.1:8787:8787** only. Waitress listens on 0.0.0.0:8787 **inside the isolated bridge**. One process, no reloader or replicas. Use a fixed volume name `vocab_registry` and an exclusive application lock on it. If a previously initialized volume disappears, show explicit initialization/restore before connecting anything. A `test` profile targets the test image with synthetic fixtures, temporary storage, no published port, no production volume and network disabled. A separate opt-in test run can target an authorized synthetic integration environment. Health checks report local database readiness, independent of Anki or providers.
 
-### Mac connection gate
+### Host connection gate
 
-1. Install Desktop and AnkiConnect separately on the Mac. Leave the listener on 127.0.0.1:8765. No wildcard bind, broad CORS rule or forwarded add-on port. Connect only from the server. No API key handling by the coding agent. If auth is required and no approved secret provisioning exists, keep integration disabled.
+1. Install Desktop and AnkiConnect separately on the host. Leave the listener on 127.0.0.1:8765. No wildcard bind, broad CORS rule or forwarded add-on port. Connect only from the server. No API key handling by the coding agent. If auth is required and no approved secret provisioning exists, keep integration disabled.
 2. Try `host.docker.internal:8765` from the actual Compose service using non-mutating capability checks on a disposable target. [Docker documents this name](https://docs.docker.com/desktop/features/networking/networking-how-tos), but a host-only listener may be unreachable. Container loopback in bridge mode refers to the container.
 3. If bridge fails, test the opt-in [Desktop host networking](https://docs.docker.com/engine/network/drivers/host/) option (4.34+, layer 4, incompatible with Enhanced Container Isolation). Use the opt-in `docker compose -f compose.yaml -f compose.host.yaml up -d` configuration with `network_mode: host`, **no ports**, server bound to **127.0.0.1** and client targeting 127.0.0.1. It reduces isolation. Require affirmative validation of loopback reachability and lack of LAN exposure. Never weaken isolation settings automatically.
 4. If neither route passes, retain offline mode. Accept exported Anki text as dated evidence of past vocabulary, never authoritative absence. Investigate a narrow approved local relay only if needed. No silent browser-to-Anki fallback. Validate no unrelated port or service. See [port publishing](https://docs.docker.com/engine/network/port-publishing), including older Engine loopback caveats.

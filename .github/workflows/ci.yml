@@ -14,8 +14,12 @@ concurrency:
 
 jobs:
   app:
-    name: App in Docker
-    runs-on: ubuntu-24.04-arm # The images are ARM64 only, like the Macs they run on.
+    name: App in Docker (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04-arm, ubuntu-24.04] # ARM64 and x86-64.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

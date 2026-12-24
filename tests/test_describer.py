@@ -347,7 +347,7 @@ def test_the_page_knows_the_assistants_before_the_first_request(desk):
     connect(desk, "claude other ")
     assert "picture descriptions from Claude" in html(desk.web)
     connect(desk, "")
-    assert "The local AI on this Mac writes" in html(desk.web) and 'name="describe"' not in html(desk.web)
+    assert "The local AI on this computer writes" in html(desk.web) and 'name="describe"' not in html(desk.web)
     desk.model.names = ()
     desk.start()
     connect(desk, "")

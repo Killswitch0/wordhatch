@@ -3,7 +3,6 @@ services:
     build:
       context: .
       target: runtime
-    platform: linux/arm64
     stop_grace_period: 60s
     environment:
       VOCAB_ANKI_MODE: "${VOCAB_ANKI_MODE:-disabled}"
@@ -46,7 +45,6 @@ services:
     build:
       context: .
       target: test
-    platform: linux/arm64
     network_mode: none
     read_only: true
     tmpfs:

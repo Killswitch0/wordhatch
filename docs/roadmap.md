@@ -8,7 +8,7 @@ The roadmap is the implementation tracker. Keep historical measurements and veri
 
 | Slice | Current behavior | Contract and acceptance |
 |---|---|---|
-| 0a · Docker skeleton | ARM64 app, locked dependencies, isolated tests. Idle shutdown and scratch-volume recreation verified earlier. Named-volume rehearsal pending. | [Architecture](architecture.md), V1 |
+| 0a · Docker skeleton | ARM64 and x86-64 app, locked dependencies, isolated tests. Idle shutdown and scratch-volume recreation verified earlier. Named-volume rehearsal pending. | [Architecture](architecture.md), V1 |
 | 0b · Anki contract | API v1 discovery, read and write client with scope/session checks. Synthetic and disposable-profile walkthrough evidence. | [Anki](anki.md), V2/V4 |
 | 0c · Language trial | Conservative English normalization and reviewed irregular/regular form rules. Dictionary experiment deferred. | [Identity](identity.md), D/V3 |
 | 1a · Durable capture | Save raw input before processing, resume interrupted batches and retry submission IDs safely. | [Data](data.md), B/I/K |

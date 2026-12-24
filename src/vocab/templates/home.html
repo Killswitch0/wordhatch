@@ -10,7 +10,7 @@
       {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
       <div class="row">
         <button type="submit">Add words</button>
-        <small class="hint">⌘ Enter</small>
+        <small class="hint">⌘ or Ctrl + Enter</small>
         <button type="button" class="secondary" id="split-text" hidden></button>
         <button type="button" class="secondary" id="ask-words" data-ask-ai hidden>Copy request for ChatGPT or Claude</button>
       </div>
@@ -23,7 +23,7 @@
       {% elif board and not board.can_write %}
       <p><small>No AI is connected, so you write the meanings yourself. <a href="{{ url_for('settings') }}#writer">Connect one</a></small></p>
       {% elif board and board.describe.local %}
-      <p><small>The local AI on this Mac writes meanings and picture descriptions. <a href="{{ url_for('settings') }}#writer">Change</a></small></p>
+      <p><small>The local AI on this computer writes meanings and picture descriptions. <a href="{{ url_for('settings') }}#writer">Change</a></small></p>
       {% endif %}
       {% if board and board.can_automate %}
       <label class="check"><input type="checkbox" name="automatic" value="yes"{% if form_options.automatic %} checked{% endif %}> Automatically export to Anki when generation is complete</label>
@@ -61,7 +61,7 @@
           <p><a id="review-details">Tags, own audio and more</a></p>
           <div class="row spread"><span class="row"><button type="button" class="secondary" data-step="-1" aria-label="Previous card">←</button><button type="button" class="secondary" data-step="1" aria-label="Next card">→</button></span>
             <button type="button" id="approve-card">Approve and next</button></div>
-          <small>⌘ Enter approves. Outside a text box: ← → move, Space flips, P plays.</small>
+          <small>⌘ or Ctrl + Enter approves. Outside a text box: ← → move, Space flips, P plays.</small>
         </form>
       </div>
     </dialog>

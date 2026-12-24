@@ -1,9 +1,9 @@
 # Wordhatch for Anki
 
-Wordhatch turns words and phrases into reviewed Anki cards on your Mac. The app remembers previous encounters, checks duplicates across decks, and makes meanings, examples, IPA, audio and pictures.
+Wordhatch turns words and phrases into reviewed Anki cards on your computer. The app remembers previous encounters, checks duplicates across decks, and makes meanings, examples, IPA, audio and pictures.
 
 - **Claude Code or Codex** writes the meanings and picture descriptions, with the login you already have. No API key is needed. Your new words are sent to Anthropic or OpenAI for this.
-- **Your Mac** records the audio, draws the pictures and keeps all your data.
+- **Your computer** records the audio, draws the pictures and keeps all your data.
 - **Qwen 9B**, a local AI, is optional. It writes the text without internet, but describes pictures less exactly.
 
 ## Quick Start
@@ -14,6 +14,8 @@ You need:
 - [Docker Desktop](https://www.docker.com/products/docker-desktop), opened once
 - [Claude Code](https://code.claude.com/docs/en/setup) or the [Codex CLI](https://developers.openai.com/codex/cli), signed in. Run `claude` or `codex` once in Terminal.
 - for sending cards, [Anki](https://apps.ankiweb.net/) with the [AnkiConnect add-on](https://ankiweb.net/shared/info/2055492159) (code `2055492159`). Restart Anki after adding it.
+
+The core app also runs on Linux. The one-command setup, with pictures and automatic text, currently needs an Apple Silicon Mac.
 
 Get the code with `git clone`, or download it as a ZIP file from GitHub. Open Terminal in the project folder and run this once:
 
@@ -60,7 +62,7 @@ Open **http://127.0.0.1:8787** if the browser does not open automatically. Daily
 
 ## Use it every day
 
-1. Paste words or phrases, one per line. Press **Add words** (⌘ Enter).
+1. Paste words or phrases, one per line. Press **Add words** (⌘ or Ctrl + Enter).
 2. Resolve possible duplicates, such as *ran* and *run*, with **Keep as a card** or **Skip**. New cards fill in as generation finishes.
 3. Press **Review** to see both sides using your Anki template. Edit any field, regenerate individual parts, attach your own media, listen and approve. Your edits save automatically. Untick cards you want to leave for later.
 4. Press **Export all N ready cards**, or untick some and press **Add N cards to Anki**. You don't have to open or approve cards one by one. One page shows the profile, the deck, the number of cards, the duplicates left out and the note type. A new deck is already chosen. Press **Create "…" and add N cards**. Keep the Anki window visible while cards are added.
@@ -69,14 +71,14 @@ On first connection, choose **Connect Anki**, review the open profile, note type
 
 ### Better cards with Claude or Codex, without copying
 
-This is the normal way. Claude and Codex know better than the local AI how things look. The pictures are still drawn on your Mac. `./vocab` connects what is installed and signed in.
+This is the normal way. Claude and Codex know better than the local AI how things look. The pictures are still drawn on your computer. `./vocab` connects what is installed and signed in.
 
 1. Type your words. Add a hint in brackets where a word has several meanings: `bank (side of a river)`.
 2. Leave **Get meanings and picture descriptions from** ticked and press **Add words**. If you have both, choose Claude or Codex next to it.
 
 That is all. The page shows **Waiting for AI descriptions**, **Descriptions received. Generating cards** and **Completed**. For cards you already have, press **Better pictures with ChatGPT or Claude**, tick them and press **Ask Claude**, **Ask Codex** or, if you have both, **Ask for descriptions**.
 
-- The words, with any meaning and example already on the card, are sent to Anthropic (Claude) or OpenAI (Codex). Untick the box to keep them on your Mac. The app remembers your choice.
+- The words, with any meaning and example already on the card, are sent to Anthropic (Claude) or OpenAI (Codex). Untick the box to keep them on your computer. The app remembers your choice.
 - It uses the limits of your Claude or ChatGPT plan, not an API key. A list of any length is split into groups of ten, and three groups are written at the same time. Finished groups are saved. Pictures and audio start when the whole list is written. Under **Last paste** you can then download it as one JSON file.
 - Your last choice also counts for cards that still wait. If you choose **Local AI** in Settings, waiting words are not sent out any more.
 - **Needs attention** says what went wrong. After a failure or a usage limit the app tries again by itself for about four hours. You can also press **Try again now**, **Use Codex instead** (or Claude) or **Use the local AI** (**Continue without AI** if no text model is installed). An answer that could not be used is saved and linked.
@@ -170,14 +172,14 @@ Additional [provider options and configuration](docs/enrichment.md) include eSpe
 | `./vocab setup offline` fails | Turn on Docker Model Runner with `docker desktop enable model-runner` and run it again. |
 | Pictures are missing or use an earlier model | Check picture generation in Settings and `models/image/server.log` locally. The launcher reuses a responding server on port 7860. To select freshly installed weights, stop and restart the launcher. |
 | Audio is unavailable | Use the daily launcher or the Kokoro Compose override. Check the local voice files and audio setting. |
-| Cannot connect to Anki | Open Anki with AnkiConnect enabled, verify the intended profile and mappings. See [connection troubleshooting](docs/architecture.md#mac-connection-gate). |
+| Cannot connect to Anki | Open Anki with AnkiConnect enabled, verify the intended profile and mappings. See [connection troubleshooting](docs/architecture.md#host-connection-gate). |
 | Anki sends slowly or stops | Keep its window visible. 100 cards take about 15 seconds in a small collection and longer in a large one. Review confirmed, unsent and uncertain items in the delivery log. Follow [recovery](docs/anki.md#reconciliation-after-restart-or-retry) before any resend. |
 | Cards wait for Claude or Codex | Run `./vocab` again. It says what is connected. If one is not signed in, run `claude` or `codex` once in Terminal, then `./vocab` again. |
 | Port 8787 is busy | Stop the daily/trial or manually started Compose instance using its matching stop command. |
 
 ## Data, tests and architecture
 
-The app runs Python 3.13, Flask/Jinja, Waitress and SQLite in one ARM64 Docker service. Vocabulary, drafts, export receipts and registered media live in the named Docker volume `vocab_registry`. Models live in `models/` and Docker Model Runner. Anki owns studying and scheduling. Never remove the registry volume during an update.
+The app runs Python 3.13, Flask/Jinja, Waitress and SQLite in one Docker service, on ARM64 or x86-64. Vocabulary, drafts, export receipts and registered media live in the named Docker volume `vocab_registry`. Models live in `models/` and Docker Model Runner. Anki owns studying and scheduling. Never remove the registry volume during an update.
 
 [Backup, restore and media cleanup](docs/data.md#operator-workflow) explains how to preserve the volume and preview unused cached assets before any removal.
 

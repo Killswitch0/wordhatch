@@ -113,7 +113,7 @@ find_assistants() {
     "codex ") echo "AI for the cards: Codex" ;;
     *)
         if has_local_ai; then
-            echo "AI for the cards: the local AI on this Mac"
+            echo "AI for the cards: the local AI on this computer"
         else
             echo "No AI is connected, so meanings stay blank. You have two choices:"
             echo "  Best cards: install Claude Code or Codex, sign in once, then run ./vocab again."

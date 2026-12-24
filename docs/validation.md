@@ -439,3 +439,11 @@ Synthetic data and a fake Anki in containers without network, and the rendered p
 - **They can fail.** A missing import in the app image stopped the start check in 3 s with the reason in the log. Giving two writers the same words failed three tests.
 - **Slow machine.** The suite before this change passed on one CPU in 47 s.
 - **Still open.** The first run on GitHub.
+
+### ARM64 and x86-64 images · 24 December 2026
+
+- **GitHub.** The first run passed for commit `dc23066`: the app job on a native ARM64 Linux runner and the launcher job on macOS.
+- **Docker tests without the fixed platform.** 513 passed and 9 skipped on ARM64, and the same on x86-64, emulated on an M2. The app started on both and kept a saved word after a restart.
+- **Tight limit.** With all checks running at once, one emulated test failed: its stand-in speech process gets 0.2 s to start and stop. It passed alone, ten times in a row.
+- **Speech.** Kokoro made a valid WAV of one word in the emulated x86-64 image. Nobody listened to it.
+- **Still open.** The new x86-64 job on GitHub. On a real Linux machine: Anki, pictures and `./vocab`.

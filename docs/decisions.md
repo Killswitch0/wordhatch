@@ -271,6 +271,12 @@ Trade-off. The first picture comes later, and after a usage limit finished descr
 
 24 December 2026. One job runs the existing Docker tests on an ARM64 Linux runner, starts the real app image and checks that a saved word survives a restart. The other tests `./vocab` on macOS with stand-ins, because the script runs only there. Ruff reports only real mistakes (`E9`, `F`), not style. Models, real assistants and Anki stay out of CI. Actions are pinned by commit, and Docker layers are not cached because the image builds quickly.
 
+## D29 · Images for ARM64 and x86-64
+
+24 December 2026. The Compose files no longer force `linux/arm64`, because nothing in the images needs it. Docker builds for the machine it runs on, so a Mac still gets ARM64. This changes D28: the Docker tests now run on both kinds of Linux runner.
+
+`./vocab` stays for Apple Silicon Macs. It downloads a Metal build of the picture engine and uses macOS commands. Revisit when someone can test it on a real Linux machine.
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.

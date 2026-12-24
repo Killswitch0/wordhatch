@@ -3,7 +3,7 @@
 {% block main %}
   <p><a href="{{ url_for('index') }}">← Your cards</a></p>
   <h1>Better pictures with ChatGPT or Claude</h1>
-  <p>They know better than the local AI how things look. The pictures are still drawn on this Mac.</p>
+  <p>They know better than the local AI how things look. The pictures are still drawn on this computer.</p>
   <form method="post" id="ask-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if cards and describe.found %}
@@ -31,6 +31,6 @@
     <h2>{{ 'Paste a copied answer' if cards and describe.found else '2. Paste the answer' }}</h2>
     <p><small>Paste the request into ChatGPT or Claude, then copy its whole answer into this box.</small></p>
     <textarea id="text" name="text" rows="6" aria-label="Answer from ChatGPT or Claude"></textarea>
-    <div class="row"><button>Import answer</button><small class="hint">⌘ Enter</small></div>
+    <div class="row"><button>Import answer</button><small class="hint">⌘ or Ctrl + Enter</small></div>
   </form>
 {% endblock %}

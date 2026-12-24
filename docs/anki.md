@@ -33,7 +33,7 @@ The read client and opt-in delivery client implement these bounded methods. Upst
 
 The base Compose startup defaults to `VOCAB_ANKI_MODE=disabled`. For a manual validated connection, set `VOCAB_ANKI_MODE=read` or `VOCAB_ANKI_MODE=write` before `docker compose up -d`. Write mode still requires the explicit send action. Set `VOCAB_ANKI_MEDIA=enabled` to permit verified media transfer. The daily launcher sets write mode and enables media, while its trial disables both.
 
-The normal local bridge address is `host.docker.internal:8765`. For an explicitly enabled and verified Docker Desktop host network, use [the host override](architecture.md#mac-connection-gate). Authentication-required endpoints are unsupported. Test any live behavior on the [disposable fixture](verification.md#read-only-v2-fixture-walkthrough) with an isolated volume, expected profile and sentinel.
+The normal local bridge address is `host.docker.internal:8765`. For an explicitly enabled and verified Docker Desktop host network, use [the host override](architecture.md#host-connection-gate). Authentication-required endpoints are unsupported. Test any live behavior on the [disposable fixture](verification.md#read-only-v2-fixture-walkthrough) with an isolated volume, expected profile and sentinel.
 
 ## Bind and map
 
