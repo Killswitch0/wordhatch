@@ -17,7 +17,7 @@ One learner, one local registry, one explicitly selected Anki collection at a ti
 ## One work surface
 
 ```text
-Vocabulary                                    Add words   Library   Settings
+Wordhatch                                     Add words   Library   Settings
 What did you learn today?
 [ Paste words or phrases, one per line                                     ]
 [Add words]  ⌘ or Ctrl + Enter                       ▸ Import a file or a table
