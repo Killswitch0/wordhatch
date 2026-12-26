@@ -62,14 +62,7 @@
   </div>
 
   <div data-region="connection">
-    {% if anki.state not in ('off', 'setup') %}
-    {% if anki.profile == 'other' %}
-    <div class="notice"><p>Anki has the profile <strong>{{ anki.open }}</strong> open, and it is not set up here yet. Nothing is read from it or added to it. To continue with <strong>{{ anki.binding.profile }}</strong>, open that profile in Anki.</p>
-      <a href="{{ url_for('anki_settings') }}">Set up {{ anki.open }}</a></div>
-    {% else %}
-    <p class="connection"><span class="dot {{ anki.profile }}"></span>{{ {'connected': 'Connected to Anki profile', 'offline': 'Anki is not answering. Last profile'}.get(anki.profile, 'Anki profile') }} <strong>{{ anki.binding.profile }}</strong> <small>{{ anki.text }}</small></p>
-    {% endif %}
-    {% endif %}
+{% include 'connection.html' %}
   </div>
 
   <div data-region="notices">

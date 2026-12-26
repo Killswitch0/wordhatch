@@ -505,3 +505,15 @@ With the learner's request, two existing cards were read in read-only mode: text
 - **Both connected, nothing chosen.** Two fake cards in headless Chrome with a copy of the app on another port. No provider was selected, both cards waited, and nothing was sent. **Use Codex** started them at once and was remembered. A test does the same with each provider.
 - **Tests.** 526 passed, 9 skipped in Docker, 8 launcher tests on macOS, plus 8 JavaScript checks.
 - **Still open.** The question with both real command line tools.
+
+### Finished decks for another profile · 26 December 2026
+
+Two separate fake Anki profiles with their own notes, media and sessions. No real Anki and no data of the learner.
+
+- **Same cards.** Fields and media went to the second profile, no text, audio or picture was made, and the first profile and the old cards were unchanged.
+- **Duplicates.** Words of the second profile, open cards and a second export are left out. Both meanings of a word arrive once.
+- **Trouble.** Anki closing or changing the profile at the last moment, a changed profile after the page was shown, an unknown profile and a restart: no card in the wrong profile, no copies left, and the deck is offered again.
+- **In the browser.** Headless Chrome on another port. The open Decks page followed a profile switch in 3.6 s. Four of five cards were added to a new deck with the old name, and one duplicate was left out. No script errors.
+- **Speed.** The page takes 0.09 s with 5,000 exported cards in 20 decks.
+- **Tests.** 539 passed, 9 skipped in Docker, 8 launcher tests on macOS, plus 8 JavaScript checks.
+- **Still open.** The same with two disposable profiles in real Anki, see the [walkthrough](verification.md#two-profile-walkthrough).

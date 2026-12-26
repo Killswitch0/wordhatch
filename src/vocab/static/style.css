@@ -71,6 +71,9 @@ details[open] > summary { margin-bottom: .6rem; }
 fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 1rem; padding: .4rem 1rem 1rem; }
 ul.plain { list-style: none; padding: 0; margin: .4rem 0; }
 ul.plain li { padding: .35rem 0; }
+.decks .deck { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding: .9rem 0; border-bottom: 1px solid var(--line); }
+.deck p { margin: .15rem 0; overflow-wrap: anywhere; }
+.deck form { flex: none; }
 pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 14rem; overflow: auto; }
 dd { margin: 0 0 .5rem; }
 

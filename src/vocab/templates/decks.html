@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Decks · Wordhatch{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='decks.js') }}" defer></script>{% endblock %}
+{% macro row(deck) %}
+      <li class="deck"><div><strong>{{ deck.name }}</strong>
+          <p>{{ deck.words|join(', ') }}{% if deck.total > deck.words|length %} and {{ deck.total - deck.words|length }} more{% endif %}</p>
+          <small>{{ deck.total }} card{{ '' if deck.total == 1 else 's' }} · sent to profile {{ deck.profile }} {{ deck.last|ago }}{% if usable and deck.missing and deck.missing|length < deck.total %} · {{ deck.total - deck.missing|length }} left out here{% endif %}</small></div>
+        {% if usable and deck.missing %}<form class="inline" action="{{ url_for('send_review') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="scope" value="deck"><input type="hidden" name="source" value="{{ deck.source }}"><input type="hidden" name="deck" value="{{ deck.name }}"><button aria-label="Export {{ deck.name }}">Export {{ deck.missing|length }} card{{ '' if deck.missing|length == 1 else 's' }}</button></form>{% endif %}</li>
+{% endmacro %}
+{% block main %}
+    <h1>Decks</h1>
+    <p>Decks you made here can go to another Anki profile at any time. The finished cards are used as they are, with their text, audio and pictures.</p>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <div id="decks" data-csrf="{{ csrf }}" data-busy="{{ 'yes' if checking else 'no' }}">
+    {% if anki.state == 'off' %}<div class="notice"><p>Anki is off in this copy of the app.</p></div>
+    {% elif anki.state == 'setup' %}<div class="notice"><p>Connect Anki to export decks.</p><a href="{{ url_for('anki_settings') }}">Connect Anki</a></div>{% endif %}
+    {% include 'connection.html' %}
+    {% if checking %}<div class="activity" role="status"><span class="spinner"></span>Checking which cards {{ anki.binding.profile }} already has</div>{% endif %}
+    {% set open, done = decks|selectattr('missing')|list, decks|rejectattr('missing')|list %}
+    {% if not decks %}<p class="empty">No decks yet. They appear here after you add cards to Anki.</p>
+    {% elif not usable %}<ul class="plain decks">{% for deck in decks %}{{ row(deck) }}{% endfor %}</ul>
+    {% else %}
+    {% if open %}<ul class="plain decks">{% for deck in open %}{{ row(deck) }}{% endfor %}</ul>
+    {% else %}<p class="empty">{{ anki.binding.profile }} has nothing left to get. To export a deck to another profile, open that profile in Anki with <strong>File → Switch Profile</strong>.</p>{% endif %}
+    {% if done %}<details{% if not open %} open{% endif %}><summary>Nothing to add in {{ anki.binding.profile }} ({{ done|length }})</summary>
+      <p><small>These cards are there, were added there before, wait in your cards or are ignored. A word you deleted in Anki comes back only with <strong>Add it again</strong> in the Library.</small></p>
+      <ul class="plain decks">{% for deck in done %}{{ row(deck) }}{% endfor %}</ul></details>{% endif %}
+    {% endif %}
+    </div>
+{% endblock %}

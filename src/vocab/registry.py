@@ -559,6 +559,14 @@ AGAIN = "added again"
 AGAIN_REASON = "The word was deleted in Anki."
 
 
+def copy_card(db, old_id, draft_id):
+    """Text, tags and media of an earlier card. The files are shared, not made again."""
+    db.execute("""UPDATE draft SET (fields_json,tags_json,field_meta_json)=
+                  (SELECT fields_json,tags_json,field_meta_json FROM draft WHERE id=?) WHERE id=?""", (old_id, draft_id))
+    db.execute("""INSERT INTO draft_asset(draft_id,slot,digest,recipe_key,provenance_json,stale)
+                  SELECT ?,slot,digest,recipe_key,provenance_json,stale FROM draft_asset WHERE draft_id=?""", (draft_id, old_id))
+
+
 def add_again(database, term_id):
     """Make a new card for a word that was deleted in Anki. The old card and its export stay as history."""
     with storage.connection(database) as db:
@@ -584,11 +592,7 @@ def add_again(database, term_id):
                                  (term["id"], term["id"])).fetchone()
             draft_id = create_draft(db, term, earlier["purpose"] if earlier and earlier["purpose"] else AGAIN, reason)
             if earlier:
-                db.execute("UPDATE draft SET fields_json=?,tags_json=?,field_meta_json=? WHERE id=?",
-                           (earlier["fields_json"], earlier["tags_json"], earlier["field_meta_json"], draft_id))
-                db.execute("""INSERT INTO draft_asset(draft_id,slot,digest,recipe_key,provenance_json,stale)
-                              SELECT ?,slot,digest,recipe_key,provenance_json,stale FROM draft_asset WHERE draft_id=?""",
-                           (draft_id, earlier["id"]))
+                copy_card(db, earlier["id"], draft_id)
         for row in db.execute("""SELECT id,decision_json FROM occurrence WHERE state='review' AND term_id IN
                                  (SELECT id FROM term WHERE id=? OR merged_into=?)""", (term["id"], term["id"])).fetchall():
             answer = decision("new", "Added again after it was deleted in Anki.", action="readd", draft_id=draft_id,

@@ -7,12 +7,11 @@ profile, decks, note type or cards gives another fingerprint, and then nothing i
 import hashlib
 import unicodedata
 
-from . import decks, drafts, exports, overview, storage, sync
+from . import decks, drafts, exports, overview, reuse, storage, sync
 
 
-def refusal(db, reader, draft_id, revision):
+def refusal(db, reader, draft, revision):
     """Why this card cannot be sent now, or None."""
-    draft = drafts.get(db, draft_id)
     if draft["revision"] != revision:
         return "It changed just now. Check it and add it again."
     status = overview.anki_status(db, reader)
@@ -52,8 +51,9 @@ def describe_type(record):
             "templates": [template["name"] for template in record["templates"]]}
 
 
-def build(database, reader, selections, *, batch=None):
-    """With a batch, plan an automatic export: its cards may not be finished yet, so none are listed."""
+def build(database, reader, selections, *, batch=None, deck=None):
+    """With a batch, plan an automatic export: its cards may not be finished yet, so none are listed.
+    With a deck from reuse.py, the cards are exported ones that will be copied."""
     from .registry import canonical_term
     with storage.connection(database) as db:
         binding = sync.get_binding(db)
@@ -66,7 +66,9 @@ def build(database, reader, selections, *, batch=None):
         cards, problems, used, terms = [], [], {}, set()
         for draft_id, revision in dict.fromkeys(selections):
             draft = drafts.get(db, draft_id)
-            reason = refusal(db, reader, draft_id, revision)
+            if deck:
+                draft = reuse.as_copy(draft)
+            reason = refusal(db, reader, draft, revision)
             if reason:
                 problems.append({"word": draft["fields"]["term"], "reason": overview.plain(reason)})
                 continue
@@ -87,7 +89,7 @@ def build(database, reader, selections, *, batch=None):
         elif not cards:
             raise ValueError("Nothing can be added now. " + (problems[0]["reason"] if problems else
                                                              "Tick at least one ready card."))
-        duplicates = left_out(db, terms)
+        duplicates = deck["total"] - len(deck["missing"]) if deck else left_out(db, terms)
         made_here = {row["deck_id"] for row in db.execute(
             "SELECT deck_id FROM deck_creation WHERE source=? AND state='confirmed'", (binding["source"],))}
     live_decks, live_types = reader.read_destination(binding["profile"], sorted(used))
@@ -95,6 +97,7 @@ def build(database, reader, selections, *, batch=None):
                   for identifier, record in sorted(live_types.items())]
     facts = {"source": binding["source"], "profile": binding["profile"], "note_types": note_types,
              "cards": [[card["id"], card["revision"]] for card in cards], "batch": batch,
+             "from": [deck["source"], deck["name"]] if deck else None,
              "decks": sorted([deck["id"], deck["name"], deck["kind"]] for deck in live_decks.values())}
     choices = sorted((dict(id=deck["id"], name=deck["name"], made_here=deck["id"] in made_here)
                       for deck in live_decks.values() if deck["kind"] == "normal"
@@ -103,7 +106,7 @@ def build(database, reader, selections, *, batch=None):
     names = [deck["name"] for deck in live_decks.values()]
     return {"profile": binding["profile"], "source": binding["source"], "cards": cards, "problems": problems,
             "duplicates": duplicates, "note_types": note_types, "decks": choices, "names": names, "checked": checked,
-            "suggested": decks.suggest(names, "New vocabulary " + storage.now()[:10]),
+            "suggested": decks.suggest(names, deck["name"] if deck else "New vocabulary " + storage.now()[:10]), "deck": deck,
             "several": any(len(item["templates"]) > 1 for item in note_types),
             "fingerprint": hashlib.sha256(storage.encode(facts).encode()).hexdigest()}
 

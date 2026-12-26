@@ -31,6 +31,7 @@ The roadmap is the implementation tracker. Keep historical measurements and veri
 | 8 · Help from an AI chat | Copied request, JSON answer by paste or file, matching with a check page, own picture descriptions. | [Enrichment](enrichment.md#cards-from-an-ai-chat-or-provider), B/C/G/I/N |
 | 9 · AI provider without copying | `./vocab` connects an installed Claude Code or Codex CLI. Marked cards wait for its answer, then continue by themselves. The optional local AI is used only if chosen, or if no assistant was ever connected. | [Enrichment](enrichment.md#exchange-with-the-ai-provider), B/C/G/I/N |
 | 10 · Choose between two pictures | A new picture waits beside the old one. Own description, or a better one from the chosen AI provider. Cards in Anki get a file to save. | [Enrichment](enrichment.md#another-picture-for-a-card), G/N |
+| 11 · Finished decks for other profiles | The Decks page sends exported cards again to the open profile, without generating anything. Tested with two fake profiles only. | [D32](decisions.md), [Anki](anki.md) |
 
 The [acceptance scenarios](verification.md) define the referenced lettered IDs. The [validation experiments](validation.md) define V1–V7.
 

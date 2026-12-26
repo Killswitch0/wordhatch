@@ -15,7 +15,7 @@ from flask import Flask, Response, abort, redirect, render_template, request, ur
 from waitress import serve
 
 from . import (assistant, describer, storage, registry, sync, drafts, exports, decks, glossary, media, tts, suggestions,
-               illustration, library, overview, preview, profiles, confirmation, automatic)
+               illustration, library, overview, preview, profiles, confirmation, automatic, reuse)
 from .autopilot import Autopilot, Sender
 from .anki import AnkiReadError, AnkiDeliveryClient, post_local
 from .identity import normalize
@@ -428,23 +428,46 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         with storage.connection(database) as db:
             return {"state": watch.state(sync.get_binding(db)) if watch else "off", "open": watch.open if watch else None}
 
+    def deck_list(error=None, status=200):
+        with storage.connection(database) as db:
+            anki = overview.anki_status(db, anki_reader, watch)
+            checked = bool(anki.get("binding")) and drafts.catalog(db)["finished_at"]
+        known = anki["state"] not in ("off", "setup") and anki["profile"] != "other"
+        return render_template("decks.html", csrf=csrf_token, error=error, anki=anki, decks=reuse.decks(database),
+                               checking=known and not checked and anki["state"] != "failed",
+                               usable=bool(known and checked and sender and anki_reader.allow_writes)), status
+
+    @app.get("/decks")
+    def decks_page():
+        return deck_list()
+
     def confirm_page(plan, error=None, status=200):
         return render_template("send.html", csrf=csrf_token, plan=plan, error=error, chosen=request.form), status
 
     def confirmed_send(final):
         if not sender or not anki_reader.allow_writes:
             return page(error="Anki is connected read-only, so cards can't be added yet.", status=503)
+        again = request.form.get("scope") == "deck"
         try:
             if sender.active():
                 raise ValueError("Cards are already being added.")
             every = request.form.get("scope") == "ready" and autopilot
             unticked = set(request.form.get("without", "").split(","))
-            selections = ([item for item in autopilot.ready() if str(item[0]) not in unticked] if every
-                          else selected_drafts())
-            if not selections:
-                raise ValueError("Tick at least one ready card.")
-            follow_profile()
-            plan = confirmation.build(database, anki_reader, selections)
+            if again:
+                follow_profile()  # What is missing depends on the profile.
+                deck = reuse.deck(database, request.form.get("source"), request.form.get("deck"))
+                with storage.connection(database) as db:
+                    selections = [(draft_id, drafts.get(db, draft_id)["revision"]) for draft_id in deck["missing"]]
+                if not selections:
+                    raise ValueError("The profile that is open now needs no card of this deck.")
+                plan = confirmation.build(database, anki_reader, selections, deck=deck)
+            else:
+                selections = ([item for item in autopilot.ready() if str(item[0]) not in unticked] if every
+                              else selected_drafts())
+                if not selections:
+                    raise ValueError("Tick at least one ready card.")
+                follow_profile()
+                plan = confirmation.build(database, anki_reader, selections)
             if not final:
                 return confirm_page(plan)
             if plan["fingerprint"] != request.form.get("plan"):
@@ -454,9 +477,17 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
                 destination = confirmation.choose(plan, request.form)
             except ValueError as exc:
                 return confirm_page(plan, str(exc), 409)
-            sender.start([(card["id"], card["revision"]) for card in plan["cards"]], destination)
+            cards = [(card["id"], card["revision"]) for card in plan["cards"]]
+            if again:
+                cards = reuse.copy(database, [draft_id for draft_id, _ in cards])
+            try:
+                sender.start(cards, destination)
+            except ValueError:
+                reuse.tidy(database, [draft_id for draft_id, _ in cards])
+                raise
         except (ValueError, AnkiReadError) as exc:
-            return page(error=overview.plain(str(exc)), status=409)
+            error = overview.plain(str(exc))
+            return deck_list(error, 409) if again else page(error=error, status=409)
         return redirect(url_for("index"), code=303)
 
     def batch_plan(batch_id):
@@ -1693,6 +1724,7 @@ def main():
         storage.initialize(database)
         sync.recover_interrupted(database)
         exports.recover_interrupted(database)
+        reuse.tidy(database)
         worker = registry.CaptureWorker(database)
         # These explicit, non-secret settings are supplied to the application
         # by the operator. The default installation never opens Anki.

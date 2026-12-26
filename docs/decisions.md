@@ -298,6 +298,17 @@ The app is meant to stay neutral. Only `./vocab` is limited to macOS on Apple Si
 - **Words.** Pages speak of the AI provider or an AI chat. A provider is named where the learner chooses it, where words are sent to it, or where it behaves differently. Lists are in alphabetical order.
 - **Facts stay.** Measured differences, such as those in D22 and D27, are kept with their evidence. Older entries here and in the validation log keep the names used then.
 
+## D32 · Finished decks for another profile
+
+26 December 2026. An exported card could not be sent again. Pasting its word in another profile made a new card with new text and usually a new picture.
+
+- **A deck is what the receipts say.** The Decks page groups confirmed exports by profile and deck name, so there is no new table and no migration, and older exports are included. The name is the one from the export, also if the deck was renamed in Anki later.
+- **Copies, only while sending.** After the confirmation each card is copied with its text, tags and media references, as **Add it again** does. The old card and its receipt stay. Copies that did not arrive are removed, so the deck simply offers them again. A card with an unclear outcome stays protected. Background work leaves finished copies alone.
+- **The same checks.** The confirmation page, the live comparison and the sender are the existing ones. The open profile decides what is a duplicate. Words that were deleted there stay out and need **Add it again**.
+- **Second meanings** go too, but not beside a note that the app did not make, because that note may already have this meaning.
+- **Related words.** A card that was exported before does not ask again about words the learner already saw here. Only a related note that the profile itself brings, such as its own *harbor* for *harbors*, still holds the card back.
+- **Two cards for one word** in one manual export: the second was refused, because its permission was fixed before the first arrived. The sender now sends it in a second round. This also repairs normal exports.
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.

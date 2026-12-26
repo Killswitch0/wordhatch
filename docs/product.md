@@ -35,6 +35,8 @@ This replaced the separate inbox, preparation and export screens on 23 December 
 
 **Another picture.** A new picture for a card that has one is shown beside it and replaces it only by choice, in Review and in the Library ([D30](decisions.md)).
 
+**Decks.** Lists every deck that got cards from here, with the number of cards the open profile does not have yet. One button leads to the usual confirmation page with the profile, the old deck name and the duplicates left out ([D32](decisions.md)).
+
 **Questions.** Ask only when a word may be a duplicate, cannot be read, or is already in Anki. One answer settles both words of a pair.
 
 **Sending.** One button names the count. With nothing unticked it is **Export all N ready cards** and includes finished cards beyond the page. It approves the card versions on the confirmation page, reads Anki again, repeats all checks and sends small groups. A card that changed after display is not sent. Unknown outcomes are never sent again and link to recovery.

@@ -58,6 +58,7 @@ User-operated, with two disposable profiles and sync off. Not run yet. Use a sep
 5. Use the name of an existing deck. It must be refused.
 6. Add at least 45 cards, so there are three groups, and close Anki halfway. The page must list added, not added and unsure words. Reopen A. Within about ten minutes, or after **Try again**, the unsure words are settled. Add the rest and confirm that no word is there twice.
 7. Paste three words with automatic export on, switch to B before they are finished and wait. Nothing may be added to either profile, and the page must say why.
+8. With a deck exported to A, open **Decks** and switch to B. The page must name B within about 10 seconds. Export the deck. Its cards in B have the same text, audio and picture, and A is unchanged. The deck then has nothing left to add.
 
 ## Acceptance scenarios
 

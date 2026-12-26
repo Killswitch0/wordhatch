@@ -424,7 +424,12 @@ def approval_error(db, draft):
                               (SELECT id FROM term WHERE id=? OR merged_into=?) AND state='decided'""",
                               (draft["term_id"], draft["term_id"])):
             acknowledged.update(json.loads(row["decision_json"]).get("acknowledged_matches", []))
-        if set(related_ids(db, draft["term_id"])) - acknowledged:
+        unasked = set(related_ids(db, draft["term_id"])) - acknowledged
+        if unasked and db.execute("""SELECT 1 FROM draft WHERE state='exported' AND term_id IN
+                                     (SELECT id FROM term WHERE id=? OR merged_into=?)""", (draft["term_id"], draft["term_id"])).fetchone():
+            # The learner already wanted this card beside the words known here. Only foreign notes of this profile are news.
+            unasked = {other for other in unasked if sync.matching_observations(db, other) and not sync.receipts(db, other)}
+        if unasked:
             return "Review newly related vocabulary before approving."
     return None
 

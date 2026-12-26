@@ -8,7 +8,7 @@ import sqlite3
 from threading import Event, Lock, Thread
 from time import monotonic
 
-from . import (confirmation, decks, describer, drafts, exports, glossary, media, overview, phonetics, profiles, storage,
+from . import (confirmation, decks, describer, drafts, exports, glossary, media, overview, phonetics, profiles, reuse, storage,
                suggestions, sync)
 from .anki import AnkiProfileMismatch, AnkiReadError
 from .parsing import MAX_PROMPT
@@ -81,7 +81,7 @@ class Autopilot:
 
     def outdated(self, draft):
         """Generated parts of an unapproved card that were made with older settings."""
-        if draft["state"] != "draft":
+        if draft["state"] != "draft" or reuse.COPY in draft["field_meta"]:
             return []
         meta = draft["field_meta"]
         parts = [name for name in ("answer", "example") if self.model and self.model.available()
@@ -300,6 +300,9 @@ class Autopilot:
             return []
         if describer.unwritten_card(draft):
             return [describer.KEY]
+        if (reuse.COPY in draft["field_meta"] and draft["kind"] == "ready" and draft["id"] not in self.asked
+                and not any(draft_id == draft["id"] for draft_id, _ in list(self.redo))):
+            return []  # It was finished when it was exported the first time.
         wanted, fields, meta = self.options(), draft["fields"], draft["field_meta"]
         steps = []
         redo = {part for draft_id, part in self.redo if draft_id == draft["id"]}
@@ -499,6 +502,10 @@ class Sender:
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.error = f"Adding cards stopped. {exc}"
         finally:
+            try:
+                reuse.tidy(self.database, [draft_id for draft_id, _ in selections])
+            except sqlite3.Error:
+                pass  # The next start of the app removes them.
             if self.error and self.deck_made and not self.ids:
                 self.error += f" The new deck “{self.destination['name']}” was made and is empty."
             self.phase = "done"
@@ -518,7 +525,7 @@ class Sender:
             exports.fresh_read(self.database, self.reader)
         with storage.connection(self.database) as db:
             refused = [(draft_id, reason) for draft_id, revision in selections
-                       if (reason := confirmation.refusal(db, self.reader, draft_id, revision))]
+                       if (reason := confirmation.refusal(db, self.reader, drafts.get(db, draft_id), revision))]
         self.problems += refused
         selections = [item for item in selections if item[0] not in dict(refused)]
         if not new or not selections:
