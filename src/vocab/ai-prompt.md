@@ -21,7 +21,7 @@ Answer with one JSON array in one code block and nothing else. Write one object 
 - `word`: exactly as in my list, without a hint in brackets.
 - `meaning`: a dictionary definition in 5 to 16 easy words, without the word itself. If my list gives a meaning, copy it unchanged.
 - `example`: one natural sentence of 6 to 14 words with the word in the same sense. It speaks about what the picture shows, with the same main thing and situation, so write it after the picture description. If my list gives an example, copy it unchanged and let the picture show it, unless the image model cannot draw it.
-- `image_prompt`: plain English in one paragraph. Usually 100 to 200 words for a thing with several parts, 50 to 120 for a simple thing or a scene, never more than 280 words or 1,700 characters. Use an empty string if no picture can show the meaning, as with "although". Use no brackets in it.
+- `image_prompt`: plain English in one paragraph. Usually 100 to 200 words for a thing with several parts, 50 to 120 for a simple thing or a scene, never more than 280 words or 1,700 characters. Use an empty string if a picture would not help to learn the meaning, as with "although". Use no brackets in it.
 - Inside a text, use single quotes and no line breaks, so that the JSON stays valid.
 - Describe the last item as carefully and in as much detail as the first. Never shorten descriptions to fit more items in.
 - If the list is too long for one answer, stop after a complete object and close the array. When I write "continue", go on with the next item in a new array.
@@ -50,7 +50,7 @@ Then begin with the subject and the plain state word, such as 'lies upside down'
 | Unusual thing | accordion | an accordion | A deep, zigzag-folded red paper-like middle between two upright boxes, one with a row of piano keys. |
 | Feeling | embarrassed | an embarrassed boy | He has dropped his tray in a full canteen. His cheeks are red, he looks at the floor, and two children look at him. |
 
-If no picture can show the meaning without misleading, use an empty string. No picture is better than a wrong one. Do this only when you found no ordinary scene, not because a word is difficult.
+Then decide whether the picture helps. Imagine someone who sees it without the word and says what it means. If they would most likely name a different, simpler idea, and no other ordinary scene changes that, use an empty string. This often happens with words for a relation, an amount, a frequency, a degree or the attitude of a speaker, because the scene shows the things in the sentence and not the word. I remember the picture together with the word, so no picture is better than a wrong one. Never skip a word only because it is abstract or difficult. A feeling, a quality of a person, an action, an idea or an idiom with a clear everyday scene keeps its picture.
 
 ## Know the image model
 
@@ -105,7 +105,7 @@ Write complete, simple sentences in the present tense. Describe one frozen momen
 Before you answer, read each image prompt again as if you had never heard the word, and picture what a literal, forgetful painter would make of it:
 
 - Is the proof in the first two sentences, and would the picture show my meaning to someone who does not see the word?
-- Would a picture of the usual state, the opposite or the nearest wrong idea fit the text too? Then the proof is missing.
+- Would a picture of the usual state, the opposite or the nearest wrong idea fit the text too? Then the proof is missing. If no ordinary scene can supply it, use an empty string.
 - Does the text ask for something from the list of weaknesses? Then take another subject instead of adding more words.
 - Could someone take this photo in real life? Follow each arm and leg from the body to its end, and each part to the part that holds it. Is every joint possible, does everything face one consistent way, and is it clear what carries the weight? If this needs many words, choose a simpler pose, view or subject.
 - Does any sentence allow a second reading or contradict another one?

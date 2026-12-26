@@ -346,6 +346,16 @@ Trade-off. The prompt grew from 10,792 to 13,800 characters. The provider prefer
 
 Trade-off. The prompt grew from 13,800 to 15,898 characters. Pictures use calmer poses, and *upside down* will often be a handstand.
 
+## D36 · A picture only if it helps
+
+26 December 2026. The master prompt asked whether a picture is possible. For borderline words a scene can nearly always be found, so *on behalf of* got a captain with a trophy and *approximately* a half-full jug.
+
+- **The new rule.** The provider imagines someone who sees the picture without the word. If they would most likely name a different, simpler idea, and no other ordinary scene changes that, the description stays empty. This replaces the older advice to skip only when no ordinary scene was found.
+- **Not too strict.** Being abstract or difficult is no reason to skip. Feelings, qualities of people, actions, ideas and idioms with a clear everyday scene keep their picture.
+- **Unchanged.** An empty description already meant no picture, and the local AI does not fill it. No code change and no extra AI call. The local AI keeps its own rule.
+
+Trade-off. The prompt grew to 16,442 characters. The finished card does not say that the picture was left out on purpose, only the import preview does. See [evidence](validation.md#a-picture-only-if-it-helps--26-december-2026).
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.

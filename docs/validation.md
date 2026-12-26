@@ -565,3 +565,19 @@ Same model, settings, style and seed 7 as before. The rules come from the pictur
 
 - **Tests.** 570 passed, 9 skipped in Docker, plus 8 JavaScript checks.
 - **Still open.** One seed per description and one person looking, so no error rate. Things with several joined parts remain the weaker group. Animals and vehicles were not drawn. The local AI was not changed.
+
+### A picture only if it helps · 26 December 2026
+
+Text only, one request each to Claude Code and Codex, no pictures drawn. Before the rule 14 words (43 and 54 s), after it 18 words (62 and 74 s).
+
+| Words | Before | After |
+|---|---|---|
+| on behalf of, approximately, once in a blue moon | one provider described a misleading scene, the other skipped | both skipped |
+| on average, rarely, instead of, at least, so to speak | not asked | both skipped |
+| freedom, integrity | both described a scene | both described a scene |
+| generous, lonely, patience, exhausted, betray, in charge of, spill the beans | not asked | both described a scene |
+| temporary | not asked | Claude Code skipped, Codex described a taped window |
+
+- **Before only.** Both skipped *although*, *nevertheless*, *actually*, *by the way*, *assume* and *hypothesis*, and both described *coincidence*, *kick the bucket* and *lantern*.
+- **Tests.** 570 passed, 9 skipped in Docker.
+- **Still open.** One run per provider, so no error rate. The first three words showed the problem, so they are no independent test. The new descriptions were not drawn.
