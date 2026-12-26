@@ -550,3 +550,18 @@ M2 with 16 GB, FLUX.2 klein 4B Q4 with unchanged settings and style, about 25 to
 - **Example and picture.** After the rule that the example follows the picture, all 20 examples of ten words fit. Before, one of 20 did not.
 - **Tests.** 570 passed, 9 skipped in Docker, plus 8 JavaScript checks.
 - **Still open.** One or two seeds per description, so no error rate. The local AI has its own instructions and was not changed or tested.
+
+### Natural bodies and connections · 26 December 2026
+
+Same model, settings, style and seed 7 as before. The rules come from the pictures saved in the tests above, looked at again for impossible bodies and connections. Then one request with eight synthetic words to Claude Code (48 s) and Codex (52 s), and 11 of the 16 descriptions drawn once. Only *upside down* was used to write the rules.
+
+| Word | Result |
+|---|---|
+| upside down, both providers | natural, a handstand with both palms on the grass |
+| hug, both providers | natural, every hand belongs to an arm |
+| balance, carry, climb, kneel | natural |
+| hinge, both providers | connected correctly |
+| wheelbarrow | recognizable, but the far handle goes through the basin |
+
+- **Tests.** 570 passed, 9 skipped in Docker, plus 8 JavaScript checks.
+- **Still open.** One seed per description and one person looking, so no error rate. Things with several joined parts remain the weaker group. Animals and vehicles were not drawn. The local AI was not changed.

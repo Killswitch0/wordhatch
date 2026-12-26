@@ -334,6 +334,18 @@ The app is meant to stay neutral. Only `./vocab` is limited to macOS on Apple Si
 
 Trade-off. The prompt grew from 10,792 to 13,800 characters. The provider prefers people and animals for positions, so a card may show a girl on a bar and not the mug that the learner thought of. *Inside out*, harmonica and thimble stay wrong. For these the ways out are an own picture, no picture or a stronger picture model. The most promising next step is a check of each finished picture by the chosen provider with one redraw. It found these errors here, but it means more model calls, so the learner decides.
 
+## D35 · Poses and connections the picture model can draw
+
+26 December 2026. With D34 *upside down* had the right position, but the bodies were often impossible. The checks of D34 had asked about the meaning, so some of these pictures counted as right.
+
+- **Cause.** We looked again at the saved pictures. All five of children hanging by their bent knees were impossible: feet stuck to the bar, extra hands or a missing arm. The descriptions were correct. The model fails where a joint or contact is hidden. Standing, sitting, lying, a handstand and two hands around one thing came out naturally.
+- **Choice of subject.** Of three possible subjects, those that do not show the meaning go first. Then the one wins that the model draws most reliably and that looks natural. People stay where behavior, feeling or a body carries the meaning.
+- **Two more weaknesses in the list.** Hidden joints and contacts, and guessed connections between parts. Both say what to choose instead. The final check follows each limb and part to what holds it.
+- **No upside-down objects.** They look simpler, but only one of 14 was right in D34. The advice is a pose that rests openly on the ground.
+- **Not done.** No sentence such as "perfect anatomy", no second model call, no change to style, settings or the local AI. See [evidence](validation.md#natural-bodies-and-connections--26-december-2026).
+
+Trade-off. The prompt grew from 13,800 to 15,898 characters. Pictures use calmer poses, and *upside down* will often be a handstand.
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.

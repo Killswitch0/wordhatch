@@ -36,7 +36,7 @@ The picture is there to teach the meaning. A beautiful picture of something simi
 
 1. **The visible proof.** What can be seen here that cannot be seen in the usual state, in the opposite or in a similar word? It can be which part is on top, what touches what, where something moves, who acts on whom, what has changed or which parts a thing has. The state word alone is no proof, because the image model often ignores it and draws the usual state.
 2. **The nearest wrong idea.** What would a careless painter draw instead? Damage can look like a hole or like a design, a lying thing like a turned one, a tired face like a sad one. Find the visible difference, often what stays whole, connected or unchanged.
-3. **The subject.** Think of three ordinary things, animals or people that are often photographed in exactly this state, with its usual cause and in its usual place. Take the one where the proof is largest and which the image model can draw this way (see below). The first idea is often not the best one. Never invent a strange object or scene.
+3. **The subject.** Think of three ordinary things, animals or people that are often photographed in exactly this state, with its usual cause and in its usual place. Drop every one that would not show the meaning clearly. Of the rest, take the one that the image model can draw most reliably (see below) and that looks natural in real life: few bodies, few contacts, few connected parts, an ordinary view. The first idea is often not the best one. Never invent a strange object or scene. Show people when what they do, feel or say to each other is the meaning, or when a body shows it best, and otherwise leave them out.
 4. **The simplest scene** in which the proof is the first thing one sees. Show the state clearly but in a normal degree, because an extreme form looks like something else. For a movement or change, take the moment in which start, direction and result can all be seen.
 
 Then begin with the subject and the plain state word, such as 'lies upside down', and describe the proof directly after it, in the first two sentences, as it appears in the picture: what is at the top and at the bottom, left and right, what touches the ground, what the surface looks like. After that, add only what the picture needs. Describing many normal parts of a thing brings back its normal state.
@@ -67,10 +67,12 @@ It is FLUX.2 klein 4B, a small, fast model. It paints beautifully and follows cl
 9. **The picture is a small square of 512 pixels.** The subject fills most of it. Place a long, thin thing diagonally from corner to corner, otherwise it is squeezed short. Leave out everything smaller than a thirtieth of the picture, such as screws, hinges and engraving.
 10. **It cannot write.** Never ask for text, letters, numbers, signs, logos or speech bubbles. Turn the marks of a dial or scale into short dark lines.
 11. **Colors and materials spread to neighboring parts.** Put them directly before the part they belong to, and give important neighboring parts clearly different ones.
-12. **It turns things back into their usual position, also against a perfect description.** Upside down it drew people and animals in the right position every time. Cups, glasses, chairs, tables and even cars came out standing normally, lying on their side or with extra parts. So show an unusual position with the body of a person or an animal whenever the meaning allows it, in a simple pose in which both hands and both feet are easy to see.
+12. **It turns things back into their usual position, also against a perfect description.** Upside down it drew people and animals in the right position every time. Cups, glasses, chairs, tables and even cars came out standing normally, lying on their side or with extra parts. So show an unusual position with the body of a person or an animal whenever the meaning allows it, in a pose that rests openly on the ground or on another surface (see 15).
 13. **It misreads damage in one place.** One damaged place on a smooth surface, such as a car door or a bucket, often became a hole, a separate part or a line that looks designed. The same damage spread unevenly all over an old, much used thing with a simple shape was right much more often. So choose such a thing without one main damaged place, and describe many small, shallow marks of different sizes in irregular places on a surface that is still in one piece. The word 'wavy' gave a neat wave that looked designed. Words of violence or a deep place, such as smashed, crushed, struck, hollow or dark center, tear the surface open. Write them only if the thing is really broken.
 14. **It draws everything you name.** A dent 'as wide as a plate' got a plate, and a cause that was only mentioned stood in the picture. Name a cause, a comparison or a second thing only if it should be visible.
-15. **Small faces, hands and crowds go wrong.** Show at most three people, large, each with a clear place, different hair and clothes, and a simple position of the hands.
+15. **It bends bodies wrongly where a joint or a contact is hidden.** In five test pictures children hung by their bent knees from a bar or branch, and all five were impossible: the feet stuck to the bar, extra hands held it, or an arm was missing. The descriptions were correct. A slipping man with one leg bent behind him got a twisted leg. Standing, sitting, lying, a handstand, stretched arms, crossed arms and two hands around one thing in front of the chest came out naturally. So choose a pose in which the whole body is seen from one side, head, chest and hips face the same way, every arm and leg is in open view, and the weight rests on a surface that one can see. Then say once where both arms and both legs go and what the hands and feet touch. Avoid poses in which a limb folds behind something, hooks over it, crosses another body or points at the viewer.
+16. **It guesses how things hold together.** A 'ring' that joined two pipes became an open ring in front of the pipe, and a door that stood ajar lost its hinge side. Choose a view in which the important connection is open to see, and describe it as one continuous form: what runs straight into what, which edge stays attached, what stands on what. Everything heavy needs a visible support, and everything held needs a hand that closes around it. If a thing works only with many joined parts, show it closed, at rest and from its plainest side.
+17. **Small faces, hands and crowds go wrong.** Show at most three people, large, each with a clear place, different hair and clothes, and space between their arms. Give each hand one simple task, or let it rest.
 
 ## Write the image prompt
 
@@ -84,13 +86,13 @@ Think first, without writing it down. How is the subject really built? What is i
 4. The other essential parts, from the largest to the smallest or from one end to the other, each with shape, size compared with the whole, material and place. Show a moving part in one clear position.
 5. A plain surface in a few words.
 
-**Animals and plants.** The whole body from the side in a typical pose. Body shape and proportions, then head, legs, tail or leaves, surface and colors, beginning with what similar kinds do not have.
+**Animals and plants.** The whole body from the side in a typical pose, with all legs in view and on the ground if the animal stands. Body shape and proportions, then head, legs, tail or leaves, surface and colors, beginning with what similar kinds do not have.
 
 **Real, historical or religious people.** Full name and who it is, then face, hair, beard, clothes, posture and the symbols known from famous pictures, each described as a visible shape. One person, large.
 
 **Buildings and places.** True shape and parts as for objects, then the typical surroundings in one sentence, and what people do there if that explains the place.
 
-**Actions and phrasal verbs.** The one moment in which the movement is clearest: who, body position, hands, the thing they act on and its place.
+**Actions and phrasal verbs.** The one moment in which the movement is clearest and the body is still in a simple, balanced pose: who, body position, hands, the thing they act on, where they touch it and its place.
 
 **Qualities and states.** One whole, ordinary thing in its usual place, on which the proof is large. What does not belong to the state looks normal.
 
@@ -105,7 +107,8 @@ Before you answer, read each image prompt again as if you had never heard the wo
 - Is the proof in the first two sentences, and would the picture show my meaning to someone who does not see the word?
 - Would a picture of the usual state, the opposite or the nearest wrong idea fit the text too? Then the proof is missing.
 - Does the text ask for something from the list of weaknesses? Then take another subject instead of adding more words.
-- Could this exist in real life? Do the parts, positions and contacts fit together? Does any sentence allow a second reading or contradict another one?
+- Could someone take this photo in real life? Follow each arm and leg from the body to its end, and each part to the part that holds it. Is every joint possible, does everything face one consistent way, and is it clear what carries the weight? If this needs many words, choose a simpler pose, view or subject.
+- Does any sentence allow a second reading or contradict another one?
 - Does the example name the same main thing as the picture? A bicycle in the sentence and ice cream in the picture is a mistake.
 
 Correct it, then give only the JSON.
