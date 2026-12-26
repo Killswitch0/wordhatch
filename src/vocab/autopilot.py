@@ -495,7 +495,7 @@ class Sender:
             with self.anki_lock:
                 self.deliver(selections)
         except AnkiReadError as exc:
-            self.error = f"Nothing was added. {overview.plain(str(exc))}"
+            self.error = f"{'Adding cards stopped' if self.ids else 'Nothing was added'}. {overview.plain(str(exc))}"
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.error = f"Adding cards stopped. {exc}"
         finally:
@@ -537,10 +537,29 @@ class Sender:
             exports.fresh_read(self.database, self.reader)
         return deck_id, selections
 
+    def rounds(self, selections):
+        """A second card for a word is compared with a collection that already holds the first, so it needs its own round."""
+        result, seen = [], {}
+        with storage.connection(self.database) as db:
+            chosen = [(drafts.get(db, draft_id), revision) for draft_id, revision in selections]
+        for draft, revision in sorted(chosen, key=lambda item: bool(item[0]["purpose"])):
+            number = seen[draft["term_id"]] = seen.get(draft["term_id"], 0) + 1
+            if number > len(result):
+                result.append([])
+            result[number - 1].append((draft["id"], revision))
+        return result
+
     def deliver(self, selections):
         deck_id, selections = self.deck(selections)
-        if not selections:
-            return
+        rounds = self.rounds(selections)
+        for number, part in enumerate(rounds):
+            if number and (self.stopped.is_set() or self.runner.error):
+                self.problems += [(draft_id, "It was not sent. Add it again when you are ready.")
+                                  for left in rounds[number:] for draft_id, _ in left]
+                return
+            self.deliver_round(deck_id, part)
+
+    def deliver_round(self, deck_id, selections):
         selections, problems = overview.ready_to_send(self.database, selections, deck_id)
         self.problems += problems
         outcomes = exports.prepare(self.database, self.reader, selections)
@@ -554,13 +573,14 @@ class Sender:
                 if item["state"] == "ready":
                     exports.cancel(self.database, item["id"])
             raise ValueError("The deck changed in Anki after you confirmed. Nothing was added.")
-        self.ids = [item["id"] for _, item in prepared if item["state"] == "ready"]
+        ids = [item["id"] for _, item in prepared if item["state"] == "ready"]
+        self.ids = self.ids + ids
         self.problems += [(draft_id, "It was already handled. Reload the page.") for draft_id, item in prepared
                           if item["state"] != "ready"]
-        if self.ids:
+        if ids:
             self.check_stopped()
             self.phase = "sending"
-            self.runner.start(self.ids)
+            self.runner.start(ids)
             if self.stopped.is_set():
                 self.runner.stop()  # The stop came while the runner was starting.
             self.runner.thread.join()
