@@ -1,4 +1,4 @@
-"""Cards written by ChatGPT or Claude: request, matching, precedence and the unchanged local fallback."""
+"""Cards written by an AI chat or provider: request, matching, precedence and the unchanged local fallback."""
 
 import json
 import re
@@ -66,7 +66,7 @@ def test_a_clean_answer_makes_complete_cards_without_the_local_text_model(databa
     assert card["field_meta"]["image"]["prompt"] == HARP["image_prompt"]
     drawn = next(item["prompt"] for item in pictures.asked if "harmonica" in item["prompt"])
     assert drawn == InstalledImages.PROMPT.format(HARP["image_prompt"].rstrip("."))
-    assert "4 words, 4 new" in html(web) and "From ChatGPT or Claude" in html(web)
+    assert "4 words, 4 new" in html(web) and "From external AI" in html(web)
     assert storage.recent(database)[0]["raw_text"] == text
 
 

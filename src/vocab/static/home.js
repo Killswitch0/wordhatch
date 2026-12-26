@@ -332,7 +332,7 @@ function showReview() {
     prompt.value = picture.dataset.prompt;
   }
   document.getElementById("review-prompt-source").textContent = !picture.dataset.prompt ? "" :
-    {external: "from ChatGPT or Claude", manual: "written by you"}[picture.dataset.promptSource] || "written by the local AI";
+    {external: "from external AI", manual: "written by you"}[picture.dataset.promptSource] || "written by the local AI";
   showTrial(picture);
   const note = card.querySelector("[data-part='note']");
   const error = card.querySelector("[data-error]");
@@ -537,7 +537,7 @@ if (text && split) {
     ask.hidden = answer || !text.value.trim();
     if (answer) {
       const note = document.getElementById("ai-note");
-      note.textContent = "This is an answer from ChatGPT or Claude. Press Add words to import it.";
+      note.textContent = "This is an answer from an AI chat. Press Add words to import it.";
       note.hidden = false;
     }
     const count = answer ? 0 : parts().length;

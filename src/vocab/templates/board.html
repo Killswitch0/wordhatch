@@ -48,10 +48,10 @@
     <div class="notice"><div><p><strong>Needs attention.</strong>
       {% if d.left %}No usable description for {{ d.left[:5]|join(', ') }}{% if d.left|length > 5 %} and {{ d.left|length - 5 }} more{% endif %}.{% endif %}
       {% if d.reason %}{{ d.name }} gave no answer: “{{ d.reason }}”{% if d.waiting %} The app tries again by itself.{% endif %}{% endif %}{% if d.done %} {{ d.done }} finished description{{ " is" if d.done == 1 else "s are" }} saved.{% endif %}
-      {% if d.waiting and not d.connected %}{{ d.waiting }} card{{ ' waits' if d.waiting == 1 else 's wait' }} for {{ d.name }}, which is not connected. Run ./vocab in a terminal. If that does not help, sign in to {{ d.name }} there first.{% endif %}</p>
+      {% if d.waiting and not d.chosen and d.found %}{{ d.waiting }} card{{ ' waits' if d.waiting == 1 else 's wait' }} for your choice: {{ d.found.values()|join(' and ') }} are connected. Which one should write the descriptions? The app remembers it, and you can change it in Settings.{% elif d.waiting and not d.connected %}{{ d.waiting }} card{{ ' waits' if d.waiting == 1 else 's wait' }} for {{ d.name }}, which is not connected. Run ./vocab in a terminal. If that does not help, sign in to {{ d.name }} there first.{% endif %}</p>
       {% if d.left and d.answer %}<p><a href="{{ url_for('batch_preview', batch_id=d.answer) }}">See the last answer</a></p>{% endif %}</div>
       <form class="inline row" action="{{ url_for('describe_restart') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="link" name="action" value="again">Try again now</button>{% for value, name in d.found.items() if value != d.chosen %}<button class="link" name="action" value="{{ value }}">Use {{ name }} instead</button>{% endfor %}<button class="link" name="action" value="local">{{ 'Use the local AI' if board.can_write else 'Continue without AI' }}</button></form></div>
+        {% if d.chosen or not d.found %}<button class="link" name="action" value="again">Try again now</button>{% endif %}{% for value, name in d.found.items() if value != d.chosen %}<button class="link" name="action" value="{{ value }}">Use {{ name }}{{ ' instead' if d.chosen }}</button>{% endfor %}<button class="link" name="action" value="local">{{ 'Use the local AI' if board.can_write else 'Continue without AI' }}</button></form></div>
     {% elif d.waiting %}
     <div class="activity"><span class="spinner"></span>Waiting for AI descriptions · {{ d.waiting }} to go{% if d.done %}, {{ d.done }} finished{% endif %}</div>
     {% endif %}
@@ -152,7 +152,7 @@
   <div data-region="heading">
     {% if board.cards %}<div class="row spread"><h2>Your cards</h2>
       <small>{% if board.approved %}{{ board.approved }} approved · {% endif %}{{ board.ready }} of {{ board.cards|length }} ready{% if board.more_cards %} · {{ board.more_cards }} more after these{% endif %}</small></div>
-    <p><a href="{{ url_for('ask_ai') }}">Better pictures with ChatGPT or Claude</a></p>
+    <p><a href="{{ url_for('ask_ai') }}">Better pictures with external AI</a></p>
     {% elif not board.decisions and not board.busy %}
     <p class="empty">{% if board.paste %}All done. Paste more words whenever you like.{% else %}New words become cards here. Words you already have are left out.{% endif %}</p>
     {% endif %}
@@ -180,7 +180,7 @@
           {% set image = card.field_meta.get('image', {}) %}{% set trial = image.get('trial') or {} %}<span data-part="picture" data-prompt="{{ trial.prompt or image.get('prompt') or '' }}" data-prompt-source="{{ trial.prompt_source or image.get('prompt_source') or '' }}" data-trial="{{ trial_state(card) }}" data-new="{{ trial.digest or '' }}" data-trial-error="{{ trial.error or '' }}">{% if clips.image %}<img class="thumb" src="{{ url_for('media_preview', digest=clips.image) }}" alt="Picture for {{ card.fields.term }}" data-review>{% endif %}</span>
         </div>
         <div data-part="note" data-approved="{{ 'yes' if card.state == 'approved' else 'no' }}" data-stage="{{ card.stage or '' }}" data-record="{{ 'yes' if card.can_record else 'no' }}">
-          <small>{% if card.stage %}<span class="spinner tiny"></span>{{ card.stage }}{% elif card.kind not in ('ready','meaning') %}<span class="warn">{{ card.message }}</span>{% elif card.kind == 'meaning' %}Needs a meaning{% elif card.state == 'approved' %}<span class="saved">Approved</span>{% elif card.field_meta.get('answer', {}).source == 'local-model' %}Written by local AI{% elif card.field_meta.get('answer', {}).source == 'external' %}From ChatGPT or Claude{% elif card.field_meta.get('answer', {}).source == 'glossary' %}Meaning from {{ card.field_meta.answer.source_name }}{% endif %}{% if card.purpose %} · {{ card.purpose }}{% endif %}{% if card.trouble and not card.stage %} <span class="warn">{{ card.trouble }}</span>{% endif %}</small></div>
+          <small>{% if card.stage %}<span class="spinner tiny"></span>{{ card.stage }}{% elif card.kind not in ('ready','meaning') %}<span class="warn">{{ card.message }}</span>{% elif card.kind == 'meaning' %}Needs a meaning{% elif card.state == 'approved' %}<span class="saved">Approved</span>{% elif card.field_meta.get('answer', {}).source == 'local-model' %}Written by local AI{% elif card.field_meta.get('answer', {}).source == 'external' %}From external AI{% elif card.field_meta.get('answer', {}).source == 'glossary' %}Meaning from {{ card.field_meta.answer.source_name }}{% endif %}{% if card.purpose %} · {{ card.purpose }}{% endif %}{% if card.trouble and not card.stage %} <span class="warn">{{ card.trouble }}</span>{% endif %}</small></div>
         <p class="error" data-error role="alert" hidden></p>
       </form>
     </article>

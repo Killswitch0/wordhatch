@@ -495,7 +495,13 @@ With the learner's request, two existing cards were read in read-only mode: text
 
 *cracked*, *torn*, *leak* and *squeeze* were right with the version before the final one. *bent* was right for one checker and uncertain for the other.
 
-- **What fixed the dent.** The same model, with "crumpled" or "bent inward" and a cause on a car door or a squeezed can, drew a believable dent four times out of five. The fifth, a car backed into a post, put the dent on the post. Three of these descriptions were written by hand, one came from the final prompt and one from **Ask Claude for a better one** with the real card. Three descriptions of the hollow as a shape gave a hole or a pressed panel, also on a car door.
+- **What fixed the dent.** The same model, with "crumpled" or "bent inward" and a cause on a car door or a squeezed can, drew a believable dent four times out of five. The fifth, a car backed into a post, put the dent on the post. Three of these descriptions were written by hand, one came from the final prompt and one from the request for a better description with the real card. Three descriptions of the hollow as a shape gave a hole or a pressed panel, also on a car door.
 - **Independent check.** Sonnet and Opus judged 23 pictures in random order. Both called both existing cards incorrect, and the new *dented* and *upside down* correct. Sonnet was uncertain about the second dented car.
 - **Tests.** 524 passed, 9 skipped in Docker, plus 8 JavaScript checks.
 - **Still open.** One picture per description, so no error rate. Codex did not write descriptions with the new prompt.
+
+### No preferred AI provider · 26 December 2026
+
+- **Both connected, nothing chosen.** Two fake cards in headless Chrome with a copy of the app on another port. No provider was selected, both cards waited, and nothing was sent. **Use Codex** started them at once and was remembered. A test does the same with each provider.
+- **Tests.** 526 passed, 9 skipped in Docker, 8 launcher tests on macOS, plus 8 JavaScript checks.
+- **Still open.** The question with both real command line tools.

@@ -15,8 +15,8 @@ from . import assistant, drafts, overview, registry, storage
 from .parsing import ANSWER_FIELDS, parse_batch
 
 KEY = "describe"    # The mark on a card, the option of a paste and the saved state of the exchange.
-ASSISTANTS = {"claude": "Claude", "codex": "Codex"}  # The names of the commands. The first one found is the default.
-CHUNK = 10          # Cards in one request. Larger ones saved time only without parallel requests, and Codex wrote less per card.
+ASSISTANTS = {"claude": "Claude", "codex": "Codex"}  # The names of the commands, in alphabetical order. None is a default.
+CHUNK = 10          # Cards in one request. Larger ones saved time only without parallel requests (D27).
 PATIENCE = 1200     # Seconds until the words of a silent worker are given to another one. ./vocab stops after 900.
 TRIES = 3           # Answers without this card before the learner is asked.
 PAUSES = (60, 600, 3600, 10800)  # Seconds after each failure of the assistant. Together they outlast most usage limits.
@@ -38,8 +38,9 @@ def load(db):
 
 
 def chosen(db, found=()):
-    """The assistant that the learner chose or used last, also while it is not connected. At first, the one that is."""
-    return overview.preferences(db).get("assistant") or next(iter(found or ASSISTANTS))
+    """The assistant that the learner chose or used last, also while it is not connected. At first, the only one that is.
+    None while several are connected and the learner has not chosen: the app does not prefer a provider."""
+    return overview.preferences(db).get("assistant") or (found[0] if found and len(found) == 1 else None)
 
 
 def wanted(db, found=()):
@@ -49,7 +50,7 @@ def wanted(db, found=()):
 
 
 def writer(db, found=()):
-    """Who writes new cards: claude, codex, local or none."""
+    """Who writes new cards: claude, codex, local or none. None while the learner still has to choose."""
     if wanted(db, found):
         return chosen(db, found)
     return "local" if overview.preferences(db)["auto_meaning"] else "none"
@@ -357,7 +358,7 @@ def status(database, found=None):
     done = state.get("job", {}).get("done", ())
     options = {item: label + ("" if connected or item in found else " (not connected)")
                for item, label in ASSISTANTS.items() if item in (found or ()) or item == remembered}
-    return {"name": ASSISTANTS[name], "chosen": name, "connected": connected, "ready": name in (found or ()), "options": options,
+    return {"name": ASSISTANTS.get(name, "your AI provider"), "chosen": name, "connected": connected, "ready": name in (found or ()), "options": options,
             "found": {item: ASSISTANTS[item] for item in found or ()}, "done": len(done), "file": state.get("file"),
             "waiting": sum(waiting(card) and card["id"] not in done for card in cards), "reason": state.get("reason"), "answer": state.get("answer"),
             "left": [card["fields"]["term"] for card in cards if not waiting(card)]}

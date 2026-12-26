@@ -24,7 +24,7 @@ from .parsing import CONTEXT_FIELDS, is_answer, options_for, parse_batch
 ORIGIN = "http://127.0.0.1:8787"
 MAX_TEXT_BYTES = 512 * 1024
 FROM_TERMINAL = ("cli_capture", "describe_next", "describe_assistants", "describe_answer", "describe_failed")
-WRITING_SECONDS = 1200  # The loop in ./vocab is silent for up to 15 minutes while Claude or Codex writes.
+WRITING_SECONDS = 1200  # The loop in ./vocab is silent for up to 15 minutes while the AI provider writes.
 
 
 def create_app(database: Path, worker=None, anki_reader=None, export_runner=None, audio_runner=None,
@@ -233,7 +233,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
                 drafts.drop_trial(database, draft_id)
             elif action == "improve":
                 if not describer.status(database, connected())["ready"]:
-                    raise ValueError("Claude Code or Codex is not connected. Run ./vocab in a terminal.")
+                    raise ValueError("Your AI provider is not chosen or not connected. Look in Settings, or run ./vocab in a terminal.")
                 describer.improve(database, draft_id, request.form.get("problem", ""))
             elif not (autopilot and autopilot.images and autopilot.images.available()):
                 raise ValueError("The picture engine is not running.")
@@ -571,7 +571,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
             registry.set_study_language(database, request.form.get("language", ""))
             registry.set_policy(database, request.form.get("policy"))
             with storage.connection(database) as db:
-                current = describer.writer(db, connected())
+                current = describer.writer(db, connected()) or ""
             if request.form.get("writer", current) != current:
                 describer.set_writer(database, request.form["writer"])
         except ValueError as exc:
@@ -625,7 +625,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         if options["mode"] in ("lines", "ai"):
             decoded = raw_bytes.decode("utf-8", errors="replace")
             if assistant.is_request(decoded):
-                return page(error="This is the request, not the answer. Paste it into ChatGPT or Claude, then paste the "
+                return page(error="This is the request, not the answer. Paste it into an AI chat, then paste the "
                                   "answer here.", status=400, language=language)
             if is_answer(decoded):
                 options = {"language": options["language"], "mode": "ai"}
@@ -698,7 +698,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         return batch
 
     def start_batch(batch_id, automate, answer=None):
-        """Process a confirmed paste. For an answer from ChatGPT or Claude, new descriptions restart failed pictures."""
+        """Process a confirmed paste. For an answer from an AI chat or provider, new descriptions restart failed pictures."""
         if answer:
             assistant.choose(database, batch_id, answer.get("choices", {}))
         try:

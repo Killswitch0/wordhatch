@@ -96,7 +96,7 @@ document.getElementById("select-visible")?.addEventListener("click", () => {
   const checked = boxes.every((box) => box.checked);
   for (const box of boxes) box.checked = !checked;
 });
-// Copy a complete request for ChatGPT or Claude. Safari allows it only if the clipboard gets a promise right away.
+// Copy a complete request for an AI chat. Safari allows it only if the clipboard gets a promise right away.
 document.addEventListener("click", async (event) => {
   const button = event.target.closest?.("[data-ask-ai]");
   if (!button) return;
@@ -118,7 +118,7 @@ document.addEventListener("click", async (event) => {
   try {
     const {text, count} = await request;
     if (copied) {
-      say(`Copied for ${count} word${count === 1 ? "" : "s"}. Paste it into ChatGPT or Claude, then paste its whole answer here in the app.`);
+      say(`Copied for ${count} word${count === 1 ? "" : "s"}. Paste it into an AI chat, then paste its whole answer here in the app.`);
       // On the first page the answer replaces the words. They are inside the request now.
       if (button.id === "ask-words") document.getElementById("text").select();
     } else {

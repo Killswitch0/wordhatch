@@ -285,9 +285,18 @@ The app is meant to stay neutral. Only `./vocab` is limited to macOS on Apple Si
 - **Two real cards.** The *upside down* and *dented* cards were read from the registry in read-only mode. The chair description was right ("all four legs pointing straight up"), and the image model ignored it. The can description asked for a "large deep hollow" with edges and a "dark center", and the model cut that shape out of the metal.
 - **Master prompt.** One new section with three questions: the familiar everyday situation, the condition that makes the picture true, and the nearest wrong idea. Position and direction are written as geometry. A changed surface is written in everyday words with its cause, on a whole familiar thing. Our first version asked for geometry everywhere and still gave a can with a window. The prompt grew from 8,536 to 10,792 characters. The descriptions stayed the same length (737 instead of 727 characters on average), but Claude thinks longer: 5,154 instead of 2,536 output tokens and 45 instead of 21 seconds for eight words, measured once. No rule names a single word. Mistakes become rarer, they do not end.
 - **The learner chooses.** A new picture, from the same or another description, waits in `field_meta.image.trial` beside the current one. Text, audio, approval and revision stay as they are until **Use the new one**. Before, a new picture replaced the old one at once. No migration.
-- **Ask Claude or Codex for a better one** uses the existing exchange. The request carries the rejected description and what the learner says is wrong. Only the new description is taken from the answer.
+- **Get a better description** uses the existing exchange. The request carries the rejected description and what the learner says is wrong. Only the new description is taken from the answer.
 - **Cards already in Anki** can get a new picture to save by hand. The app still never changes a note. The pinned add-on has `notes.update`, which writes only the named fields and touches no card or schedule, so replacing one picture is possible. It would change a core rule and needs a separate decision and a live test.
 - **No automatic check yet.** Claude Code (images in `stream-json` input) and Codex (`--image`) can judge pictures with the existing login. See [evidence](validation.md#wrong-pictures-and-checking-them--26-december-2026). Haiku called the standing chair correct, so a cheap first pass misses exactly these errors. Sorting words by risk first saves little, because checking everything is cheap.
+
+## D31 · No preferred AI provider
+
+26 December 2026. The app supports Claude Code and Codex and stays neutral between them.
+
+- **No default between two.** Until now Claude was used if both were connected and nothing was chosen, only because it came first in a list. Now the words are saved, the cards wait and the page asks once. This changes the rule of D24 and D26 for this case. One connected provider is still used without a question.
+- **Choices are kept.** A saved choice stays, also if it came from the old default, because the app cannot tell the two apart. **Settings** changes it.
+- **Words.** Pages speak of the AI provider or an AI chat. A provider is named where the learner chooses it, where words are sent to it, or where it behaves differently. Lists are in alphabetical order.
+- **Facts stay.** Measured differences, such as those in D22 and D27, are kept with their evidence. Older entries here and in the validation log keep the names used then.
 
 ## Scope review
 

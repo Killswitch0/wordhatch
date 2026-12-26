@@ -1,4 +1,4 @@
-"""Cards written by ChatGPT or Claude. The learner carries the text, or describer.py exchanges it with Claude Code or Codex.
+"""Cards written by an external AI. The learner carries the text from any AI chat, or describer.py exchanges it with Claude Code or Codex.
 
 The app writes a request, and reads the answer like any other paste. This module decides what an answer may change.
 The learner's own text, descriptions, pictures and approved cards change only after an explicit choice.
@@ -247,7 +247,7 @@ def place(db, batch, locator, identity, term, details):
             fill(db, drafts.get(db, draft_id), details, batch["id"])
             return dict(result, category="new", action="prepare", draft_id=draft_id, reason="A separate card for another meaning.")
         if fill(db, card, details, batch["id"]):
-            return dict(result, action="describe", reason="The answer from ChatGPT or Claude was added to your card.")
+            return dict(result, action="describe", reason="The answer from the AI was added to your card.")
     except ValueError as exc:
         return dict(result, reason=str(exc))
     return dict(result, reason="Your card already has this description.")

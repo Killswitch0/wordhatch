@@ -28,9 +28,9 @@ The roadmap is the implementation tracker. Keep historical measurements and veri
 | 5b · Local image generation | stable-diffusion.cpp daily engine; FLUX.2 klein is the default setup model, Bonsai fallback retained. Experimental Draw Things adapter remains opt-in. | [Enrichment](enrichment.md), V6/N |
 | 6 · Convenience | One-page paste/review/send, keyboard navigation, stdin capture and `./vocab` setup/start/trial/stop. Earlier workflows remain in Advanced tools. | [Product](product.md), B/I/K |
 | 7 · Large batches | Export of all ready cards with one confirmation, automatic export of one batch, `./vocab awake`. | [Anki](anki.md#automatic-export-of-one-batch), A/F/I/L |
-| 8 · Help from ChatGPT or Claude | Copied request, JSON answer by paste or file, matching with a check page, own picture descriptions. | [Enrichment](enrichment.md#cards-from-chatgpt-or-claude), B/C/G/I/N |
-| 9 · Claude or Codex without copying | `./vocab` connects an installed Claude Code or Codex CLI. Marked cards wait for its answer, then continue by themselves. The optional local AI is used only if chosen, or if no assistant was ever connected. | [Enrichment](enrichment.md#exchange-with-claude-code-or-codex), B/C/G/I/N |
-| 10 · Choose between two pictures | A new picture waits beside the old one. Own description, or a better one from Claude or Codex. Cards in Anki get a file to save. | [Enrichment](enrichment.md#another-picture-for-a-card), G/N |
+| 8 · Help from an AI chat | Copied request, JSON answer by paste or file, matching with a check page, own picture descriptions. | [Enrichment](enrichment.md#cards-from-an-ai-chat-or-provider), B/C/G/I/N |
+| 9 · AI provider without copying | `./vocab` connects an installed Claude Code or Codex CLI. Marked cards wait for its answer, then continue by themselves. The optional local AI is used only if chosen, or if no assistant was ever connected. | [Enrichment](enrichment.md#exchange-with-the-ai-provider), B/C/G/I/N |
+| 10 · Choose between two pictures | A new picture waits beside the old one. Own description, or a better one from the chosen AI provider. Cards in Anki get a file to save. | [Enrichment](enrichment.md#another-picture-for-a-card), G/N |
 
 The [acceptance scenarios](verification.md) define the referenced lettered IDs. The [validation experiments](validation.md) define V1–V7.
 

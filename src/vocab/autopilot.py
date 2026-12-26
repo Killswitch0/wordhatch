@@ -287,7 +287,7 @@ class Autopilot:
 
     def steps(self, draft):
         if describer.unwritten_card(draft):
-            return []  # Claude or Codex writes this card. The local AI must not be faster.
+            return []  # The chosen AI provider writes this card. The local AI must not be faster.
         return [step for step in self.needs(draft) if self.key(draft, step) not in self.failed
                 and not (step == "audio" and self.skip_audio)]
 

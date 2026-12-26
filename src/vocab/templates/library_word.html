@@ -14,7 +14,7 @@
   <div class="field-head"><label for="word-prompt">Picture description</label><button type="button" class="link" data-trial-action="new">{{ 'New picture' if word.picture else 'Draw a picture' }}</button></div>
   <textarea id="word-prompt" rows="4" maxlength="1800" data-picture placeholder="No picture description yet">{{ trial.prompt or image.get('prompt') or '' }}</textarea>
   <small>A changed description is drawn right away. The old picture stays until you choose.</small>
-  {% if describe.ready %}<div class="row ask-better"><input id="word-problem" maxlength="300" data-picture aria-label="What is wrong with the picture?" placeholder="What is wrong? (optional)"><button type="button" class="link" data-trial-action="improve">Ask {{ describe.name }} for a better one</button></div>{% endif %}
+  {% if describe.ready %}<div class="row ask-better"><input id="word-problem" maxlength="300" data-picture aria-label="What is wrong with the picture?" placeholder="What is wrong? (optional)"><button type="button" class="link" data-trial-action="improve" title="Sent to {{ describe.name }}, your selected AI provider">Get a better description</button></div>{% endif %}
   {% endif %}
 {% endmacro %}
 <div id="word" data-term="{{ word.id }}" data-card="{{ card.id if card else '' }}" data-revision="{{ card.revision if card else '' }}" data-busy="{{ 'yes' if word.kind == 'busy' or state in ('asking', 'drawing') else 'no' }}">

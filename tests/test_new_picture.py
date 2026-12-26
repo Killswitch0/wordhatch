@@ -188,5 +188,5 @@ def test_library_offers_the_same_choice(ready):
     post(ready, before, "/new")
     ready.draw()
     page = ready.web.get(f"/library/{before['term_id']}", base_url=BASE).get_data(as_text=True)
-    assert "Which picture shows the meaning?" in page and "Ask Claude for a better one" in page
+    assert "Which picture shows the meaning?" in page and "Get a better description" in page
     assert create_app(ready.database).test_client().get(f"/library/{before['term_id']}", base_url=BASE).status_code == 200

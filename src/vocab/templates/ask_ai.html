@@ -2,12 +2,12 @@
 {% block title %}Better pictures · Wordhatch{% endblock %}
 {% block main %}
   <p><a href="{{ url_for('index') }}">← Your cards</a></p>
-  <h1>Better pictures with ChatGPT or Claude</h1>
-  <p>They know better than the local AI how things look. The pictures are still drawn on this computer.</p>
+  <h1>Better pictures with external AI</h1>
+  <p>Large external models usually describe how things look more exactly than the small local AI. The pictures are still drawn on this computer.</p>
   <form method="post" id="ask-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     {% if cards and describe.found %}
-    <p>{{ describe.found.values()|join(' and ') }} {{ 'is' if describe.found|length == 1 else 'are' }} connected. The assistant writes the descriptions by itself, and the new pictures follow. Your own text, pictures and approved cards stay as they are.</p>
+    <p>{{ describe.found.values()|join(' and ') }} {{ 'is' if describe.found|length == 1 else 'are' }} connected. Your selected AI provider writes the descriptions, and the new pictures follow. Your own text, pictures and approved cards stay as they are.</p>
     {% else %}<h2>1. Copy the request</h2>{% endif %}
     {% if cards %}
     <p><small>Ticked cards still have a picture description from the local AI, or none.</small></p>
@@ -18,7 +18,7 @@
         <span>{{ card.fields.term }} <small>{{ card.fields.answer or card.purpose }}</small></span></label>
     {% endfor %}
     </div>
-    <div class="row">{% if describe.found %}{% if describe.found|length > 1 or describe.chosen not in describe.found %}<select name="assistant" aria-label="Assistant">{% for value, name in describe.found.items() %}<option value="{{ value }}"{% if value == describe.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}<button formaction="{{ url_for('describe_cards') }}">Ask {{ describe.name if describe.found|length == 1 and describe.chosen in describe.found else 'for descriptions' }}</button>{% endif %}
+    <div class="row">{% if describe.found %}{% if describe.found|length > 1 or describe.chosen not in describe.found %}<select name="assistant" aria-label="AI provider">{% if not describe.chosen %}<option value="" selected>Choose one</option>{% endif %}{% for value, name in describe.found.items() %}<option value="{{ value }}"{% if value == describe.chosen %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>{% endif %}<button formaction="{{ url_for('describe_cards') }}">Generate descriptions</button>{% endif %}
       <button type="button"{% if describe.found %} class="secondary"{% endif %} data-ask-ai>Copy request{% if describe.found %} instead{% endif %}</button>
       <button type="button" class="link" id="tick-cards">Tick all or none</button></div>
     <p id="ai-note" role="status" hidden></p>
@@ -29,8 +29,8 @@
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="identifier" value="{{ identifier }}">
     <input type="hidden" name="language" value="{{ language }}">
     <h2>{{ 'Paste a copied answer' if cards and describe.found else '2. Paste the answer' }}</h2>
-    <p><small>Paste the request into ChatGPT or Claude, then copy its whole answer into this box.</small></p>
-    <textarea id="text" name="text" rows="6" aria-label="Answer from ChatGPT or Claude"></textarea>
+    <p><small>Paste the request into an AI chat of your choice, then copy its whole answer into this box.</small></p>
+    <textarea id="text" name="text" rows="6" aria-label="Answer from the AI chat"></textarea>
     <div class="row"><button>Import answer</button><small class="hint">⌘ or Ctrl + Enter</small></div>
   </form>
 {% endblock %}
