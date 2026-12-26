@@ -19,7 +19,7 @@ CHOICES = {"skip": "Leave it out", "use": "Use it on this card", "separate": "Ma
 REDO = """
 Some items already have a card and need a new version of it. Only for these items, the following replaces the rule to copy my example. The example and the picture must show the same thing or scene, because I remember them together.
 
-- With a `rejected_image_prompt`: the picture drawn from it did not show the meaning well. `problem` may say what was wrong, or what the new picture should show. Find out why the image model could misread the old description. Then write a clearly different `image_prompt`, often with another subject or view on which the meaning is easier to see. Write a new `example` about exactly what the new picture shows.
+- With a `rejected_image_prompt`: the picture drawn from it did not show the meaning well. `problem` may say what was wrong, or what the new picture should show. Find out why. If the old description was already right, the image model cannot draw this subject this way, so take another subject instead of more words. Otherwise add the missing proof or replace what could be misread. Write a clearly different `image_prompt`. Write a new `example` about exactly what the new picture shows.
 - With an `image_prompt`: I chose this picture myself. Copy the `image_prompt` unchanged. If my example already fits this picture, copy the example unchanged too. Otherwise write a new `example` about exactly what the picture shows.
 - Keep my word in the same sense in both cases. Copy the meaning unchanged, unless it contradicts the new picture. Do not copy `rejected_image_prompt` or `problem` into your answer.
 """

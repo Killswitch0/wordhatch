@@ -33,6 +33,7 @@ The roadmap is the implementation tracker. Keep historical measurements and veri
 | 10 · Choose between two pictures | A new picture waits beside the old one. Own description, or a better one from the chosen AI provider. Cards in Anki get a file to save. | [Enrichment](enrichment.md#another-picture-for-a-card), G/N |
 | 11 · Finished decks for other profiles | The Decks page sends exported cards again to the open profile, without generating anything. Tested with two fake profiles only. | [D32](decisions.md), [Anki](anki.md) |
 | 12 · New version of a card | Another scene brings a matching example and its recording. One review, one **Accept & Save**, and a confirmed update of the existing note. Tested with a fake Anki only. | [D33](decisions.md), [Enrichment](enrichment.md#another-picture-for-a-card), [Anki](anki.md#new-version-of-a-card-in-anki) |
+| 13 · Pictures that are true | The master prompt starts from the visible proof of a word and chooses subjects that the picture model can draw. Positions are better, single damaged places, clothes inside out and rare small objects remain weak. | [D34](decisions.md), [evidence](validation.md#subjects-the-picture-model-can-draw--26-december-2026) |
 
 The [acceptance scenarios](verification.md) define the referenced lettered IDs. The [validation experiments](validation.md) define V1–V7.
 

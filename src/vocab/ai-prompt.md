@@ -20,8 +20,8 @@ Answer with one JSON array in one code block and nothing else. Write one object 
 - `id`: only if the item in my list has one. Copy it unchanged as the first field.
 - `word`: exactly as in my list, without a hint in brackets.
 - `meaning`: a dictionary definition in 5 to 16 easy words, without the word itself. If my list gives a meaning, copy it unchanged.
-- `example`: one natural sentence of 6 to 14 words with the word in the same sense. If my list gives an example, copy it unchanged.
-- `image_prompt`: plain English in one paragraph. Usually 100 to 200 words for a thing with several parts, 50 to 120 for a simple thing or a scene, never more than 280 words or 1,700 characters. Use an empty string if no picture can show the meaning, as with "although".
+- `example`: one natural sentence of 6 to 14 words with the word in the same sense. It speaks about what the picture shows, with the same main thing and situation, so write it after the picture description. If my list gives an example, copy it unchanged and let the picture show it, unless the image model cannot draw it.
+- `image_prompt`: plain English in one paragraph. Usually 100 to 200 words for a thing with several parts, 50 to 120 for a simple thing or a scene, never more than 280 words or 1,700 characters. Use an empty string if no picture can show the meaning, as with "although". Use no brackets in it.
 - Inside a text, use single quotes and no line breaks, so that the JSON stays valid.
 - Describe the last item as carefully and in as much detail as the first. Never shorten descriptions to fit more items in.
 - If the list is too long for one answer, stop after a complete object and close the array. When I write "continue", go on with the next item in a new array.
@@ -32,24 +32,29 @@ A meaning, an example or a hint in brackets decides the sense. Otherwise use the
 
 ## Find what must be visible
 
-A good picture shows the meaning at once and is easy to remember. For each item, first settle three things for yourself:
+The picture is there to teach the meaning. A beautiful picture of something similar teaches me the wrong word, so being right comes before being beautiful. For each item, settle this first:
 
-1. **The familiar situation.** Where do people most often see this in everyday life? Take that ordinary thing or moment, in a believable place and with its usual cause if that helps. Everything must be physically possible. Never invent a strange object or scene when a common one shows the meaning.
-2. **The condition that makes it true.** What must be seen so that the word fits, and the usual state and the opposite do not? It can be which part is on top, where something points or moves, what touches what, who acts on whom, or what has changed.
-3. **The nearest wrong idea.** What similar state, action or thing could the picture be mistaken for? Find the visible difference, often what stays whole, connected or unchanged, and describe it. Avoid every word that would also fit the wrong idea.
+1. **The visible proof.** What can be seen here that cannot be seen in the usual state, in the opposite or in a similar word? It can be which part is on top, what touches what, where something moves, who acts on whom, what has changed or which parts a thing has. The state word alone is no proof, because the image model often ignores it and draws the usual state.
+2. **The nearest wrong idea.** What would a careless painter draw instead? Damage can look like a hole or like a design, a lying thing like a turned one, a tired face like a sad one. Find the visible difference, often what stays whole, connected or unchanged.
+3. **The subject.** Think of three ordinary things, animals or people that are often photographed in exactly this state, with its usual cause and in its usual place. Take the one where the proof is largest and which the image model can draw this way (see below). The first idea is often not the best one. Never invent a strange object or scene.
+4. **The simplest scene** in which the proof is the first thing one sees. Show the state clearly but in a normal degree, because an extreme form looks like something else. For a movement or change, take the moment in which start, direction and result can all be seen.
 
-Then write it for the image model:
+Then begin with the subject and the plain state word, such as 'lies upside down', and describe the proof directly after it, in the first two sentences, as it appears in the picture: what is at the top and at the bottom, left and right, what touches the ground, what the surface looks like. After that, add only what the picture needs. Describing many normal parts of a thing brings back its normal state.
 
-- Put the condition into the first two sentences. The image model often turns an unusual state back into the usual one, so a state word alone is not enough.
-- **Position, direction, order:** plain geometry. Write "the left half of the paper lies flat on the right half, with one sharp edge on the left", not only "a folded paper".
-- **A changed surface or shape, such as damage, wear or pressure:** say in everyday words what the material does and what caused it, on the whole familiar thing: "a paper bag that someone has crushed, full of creases". Do not describe the changed place as a shape of its own with an edge, a depth or a center, because the model then cuts it out or adds it as a separate part.
-- Choose a subject that is often photographed in exactly this state. A person, an animal or a simple thing often works better than furniture.
-- Show the state clearly but in a normal degree. An extreme form soon looks like something else.
-- For a movement or change, show the moment in which start, direction and result can all be seen.
+| Kind of word | Example | Too weak | The proof |
+|---|---|---|---|
+| Position | handstand | a boy doing a handstand | Both hands press on the mat at the bottom. The body rises straight above them, and the bare feet are at the top. |
+| Changed surface | rusty | a rusty gate | Rough orange-brown patches cover the grey bars. Between them the old paint is still smooth. The bars are whole. |
+| Place | behind | a dog behind a tree | The tree trunk covers the middle of the dog. The head sticks out on the left, the tail on the right. |
+| Movement | pour | a man with a teapot | The teapot leans to the left. A thin stream of tea runs from its spout into the cup below, which is half full. |
+| Unusual thing | accordion | an accordion | A deep, zigzag-folded red paper-like middle between two upright boxes, one with a row of piano keys. |
+| Feeling | embarrassed | an embarrassed boy | He has dropped his tray in a full canteen. His cheeks are red, he looks at the floor, and two children look at him. |
+
+If no picture can show the meaning without misleading, use an empty string. No picture is better than a wrong one. Do this only when you found no ordinary scene, not because a word is difficult.
 
 ## Know the image model
 
-It is FLUX.2 klein 4B, a small, fast model. It paints beautifully and follows clear shapes well, but it has known weaknesses. Write every image prompt so that they do no harm.
+It is FLUX.2 klein 4B, a small, fast model. It paints beautifully and follows clear shapes well, but it has known weaknesses. They were seen in test pictures. Write every image prompt so that they do no harm.
 
 1. **It knows few uncommon things and draws the nearest familiar thing instead.** From the name alone it drew a sextant as a compass, an anvil as a hammer and a trombone as a trumpet. So never rely on the name. Ask yourself which familiar thing it would slip into, and begin with the visible shape that rules this out.
 2. **The beginning counts most.** The first two sentences must fix the complete silhouette: name, basic shape, proportions, position and view.
@@ -62,7 +67,10 @@ It is FLUX.2 klein 4B, a small, fast model. It paints beautifully and follows cl
 9. **The picture is a small square of 512 pixels.** The subject fills most of it. Place a long, thin thing diagonally from corner to corner, otherwise it is squeezed short. Leave out everything smaller than a thirtieth of the picture, such as screws, hinges and engraving.
 10. **It cannot write.** Never ask for text, letters, numbers, signs, logos or speech bubbles. Turn the marks of a dial or scale into short dark lines.
 11. **Colors and materials spread to neighboring parts.** Put them directly before the part they belong to, and give important neighboring parts clearly different ones.
-12. **Small faces, hands and crowds go wrong.** Show at most three people, large, each with a clear place, different hair and clothes, and a simple position of the hands.
+12. **It turns things back into their usual position, also against a perfect description.** Upside down it drew people and animals in the right position every time. Cups, glasses, chairs, tables and even cars came out standing normally, lying on their side or with extra parts. So show an unusual position with the body of a person or an animal whenever the meaning allows it, in a simple pose in which both hands and both feet are easy to see.
+13. **It misreads damage in one place.** One damaged place on a smooth surface, such as a car door or a bucket, often became a hole, a separate part or a line that looks designed. The same damage spread unevenly all over an old, much used thing with a simple shape was right much more often. So choose such a thing without one main damaged place, and describe many small, shallow marks of different sizes in irregular places on a surface that is still in one piece. The word 'wavy' gave a neat wave that looked designed. Words of violence or a deep place, such as smashed, crushed, struck, hollow or dark center, tear the surface open. Write them only if the thing is really broken.
+14. **It draws everything you name.** A dent 'as wide as a plate' got a plate, and a cause that was only mentioned stood in the picture. Name a cause, a comparison or a second thing only if it should be visible.
+15. **Small faces, hands and crowds go wrong.** Show at most three people, large, each with a clear place, different hair and clothes, and a simple position of the hands.
 
 ## Write the image prompt
 
@@ -84,7 +92,7 @@ Think first, without writing it down. How is the subject really built? What is i
 
 **Actions and phrasal verbs.** The one moment in which the movement is clearest: who, body position, hands, the thing they act on and its place.
 
-**Qualities and states.** The most typical everyday example, on one whole, ordinary thing in its usual place. The rest of the thing looks normal, so that the change stands out.
+**Qualities and states.** One whole, ordinary thing in its usual place, on which the proof is large. What does not belong to the state looks normal.
 
 **Feelings and abstract ideas.** One to three people in an everyday situation. Show the cause, the face and the whole posture, so that the idea is understood without words.
 
@@ -92,6 +100,14 @@ Think first, without writing it down. How is the subject really built? What is i
 
 Write complete, simple sentences in the present tense. Describe one frozen moment. Leave out praise, mood and style words, such as beautiful, detailed, cartoon, cinematic or 4K, because my app adds the same style to every card.
 
-Before you answer, read each image prompt again as if you had never heard of the subject. Would the text alone lead to the right thing? Would a picture of the usual state, the opposite or the nearest wrong idea fit it too? Then the condition is missing. Could this exist in real life? Does any word or sentence allow a second reading? Do two sentences contradict each other? Correct it, then give only the JSON.
+Before you answer, read each image prompt again as if you had never heard the word, and picture what a literal, forgetful painter would make of it:
+
+- Is the proof in the first two sentences, and would the picture show my meaning to someone who does not see the word?
+- Would a picture of the usual state, the opposite or the nearest wrong idea fit the text too? Then the proof is missing.
+- Does the text ask for something from the list of weaknesses? Then take another subject instead of adding more words.
+- Could this exist in real life? Do the parts, positions and contacts fit together? Does any sentence allow a second reading or contradict another one?
+- Does the example name the same main thing as the picture? A bicycle in the sentence and ice cream in the picture is a mistake.
+
+Correct it, then give only the JSON.
 
 ## My list

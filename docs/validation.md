@@ -528,3 +528,25 @@ A fake Anki, voice, picture engine and provider. No real Anki, no real provider 
 - **In the browser.** Headless Chrome with a copy of the app on another port: new version, own text, hearing and accepting in Review, keeping the old card, then the same for an exported card in the Library with the confirmation page. No script errors.
 - **Tests.** 570 passed, 9 skipped in Docker, 8 launcher tests on macOS, plus 8 JavaScript checks.
 - **Still open.** The [walkthrough](verification.md#note-update-walkthrough) in real Anki. How well a real provider or the local AI fits examples to pictures.
+
+### Subjects the picture model can draw · 26 December 2026
+
+M2 with 16 GB, FLUX.2 klein 4B Q4 with unchanged settings and style, about 25 to 36 s per picture. Seed 7 unless noted. Three existing cards were read in read-only mode: text, description, recipe and picture. Nothing on them changed. All other words are synthetic. Descriptions came from real Claude Code and Codex, ten or fewer words per request, 40 to 66 s. The prompt was refined during the test, so not every picture belongs to its last wording.
+
+- **Existing cards.** The chair and both mugs had correct descriptions, and the picture model ignored them. The first can asked for a "deep hollow" with a "dark center" and got a hole. The recipe held the full description each time. Of 1,013 saved descriptions none had brackets or more than 887 characters.
+
+| Word | Prompt of D30 | New prompt |
+|---|---|---|
+| upside down | Claude right, Codex wrong, a standing glass | right position with both, wrong hands in both |
+| dent | car doors, Codex not drawn | old pot right with two seeds (one checker found it too regular once), bucket right once and slit once |
+| inside out | wrong | wrong with both, also as an umbrella |
+| harmonica | wrong, two rows of holes | better, one row, still judged wrong |
+| scratched | right | unclear, the lines look like straw |
+| swollen | right for both checkers | unclear for one, a whole red foot |
+
+- **Words not used to write the rules**, 19 pictures: crooked, face down, cracked, leaking, thimble, ajar, between, envious, slippery, squeeze, stained, chipped, worn out and lid. Both checkers called 12 right. They disagreed on 4, *between*, *leaking*, *squeeze* and one *ajar*. Neither called both *thimble* pictures or the tilted frame for *crooked* right.
+- **Rejected pictures.** The new request with the mug and a car door, answered by both providers. Both took a handstand or a hanging child and an old pot, wrote a fitting example and kept the meaning. Three of the four pictures were right. In the fourth, 'wavy metal' became a neat wave, so the word left the prompt. Drawn again with two seeds, a bucket had many real dents and no hole, but rounder and more even than in life.
+- **Blind check.** Claude Code and Codex judged 41 pictures in random order with word and meaning only. Claude was stricter. Neither knew which prompt a picture came from, but they checked pictures that their own descriptions had led to.
+- **Example and picture.** After the rule that the example follows the picture, all 20 examples of ten words fit. Before, one of 20 did not.
+- **Tests.** 570 passed, 9 skipped in Docker, plus 8 JavaScript checks.
+- **Still open.** One or two seeds per description, so no error rate. The local AI has its own instructions and was not changed or tested.
