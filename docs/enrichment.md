@@ -26,6 +26,20 @@ The learner copies a request and pastes the answer, or Claude Code or Codex does
 - **Check page.** The import is run and rolled back, so the page shows exactly what will happen. It is skipped when there is nothing to decide.
 - **Description order.** Manual, imported, local. The local model never changes the first two, and a changed meaning does not redraw them.
 
+### Another picture for a card
+
+A card with a picture keeps it until the learner chooses. The new one waits in `field_meta.image.trial` with its description, seed and, once drawn, digest and recipe key.
+
+| Request | Rule |
+|---|---|
+| `POST /cards/<id>/picture/new` | Same description, new seed. |
+| `POST /cards/<id>/picture` | A changed description. Without a current picture it is saved on the card and drawn directly, as before. |
+| `POST /cards/<id>/picture/improve` | Marks the card with `describe.redo`. The request then carries `rejected_image_prompt` and `problem`. Only the new description is used. Finished cards are not held back if no answer comes. |
+| `POST /cards/<id>/picture/use` | Puts the new picture and its description on the card, which then needs approval again. Refused for a card in Anki. |
+| `POST /cards/<id>/picture/drop` | Removes the new picture and a waiting request. A late answer changes nothing. |
+
+New pictures are drawn before the regular queue. A failed one keeps its reason and is not repeated. An own picture ends the choice. Media cleanup leaves waiting pictures alone.
+
 ### Exchange with Claude Code or Codex
 
 `./vocab` starts a loop on the host if `claude` or `codex` is installed and signed in, which it checks with their own status commands. Before the page opens it tells the app what it found (`POST /describe/assistants`). The loop asks the app for work every five seconds, pipes the request into `claude -p` or `codex exec` and posts the answer back. Both start in an empty folder, without API keys and without the learner's settings. Claude Code runs with no tools. Codex has no such switch, so its tools are turned off one by one and its sandbox is read-only. Because its settings file is ignored, Codex uses its default model.

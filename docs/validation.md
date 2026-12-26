@@ -448,3 +448,54 @@ Synthetic data and a fake Anki in containers without network, and the rendered p
 - **Speech.** Kokoro made a valid WAV of one word in the emulated x86-64 image. Nobody listened to it.
 - **GitHub, both architectures.** All three jobs passed for commit `c0c4cd7`. The Docker tests gave 513 passed and 9 skipped on native ARM64 and native x86-64 Linux, and the app kept a saved word after a restart on both.
 - **Still open.** On a real Linux machine: Anki, pictures and `./vocab`.
+
+### Wrong pictures and checking them · 26 December 2026
+
+Synthetic words only. Pictures from the installed FLUX.2 klein with the app's own settings and seed 7, descriptions from real Claude Code (Opus 5.6). The registry of the learner was not used in this part. The master prompt changed again afterwards, see the next entry. One picture per description, so these are examples and not rates.
+
+| Word | Vague description | Earlier master prompt | New master prompt |
+|---|---|---|---|
+| upside down | wrong, a standing chair | wrong, a table with two tops | right, a handstand |
+| inside out | wrong | partly | wrong, a normal umbrella |
+| lopsided | not drawn | wrong, a level cake | right, a crooked barn |
+| overtake | not drawn | partly, the car is behind | better, side by side |
+| ajar | partly, too open | wrong, a light strip on a closed door | not drawn |
+
+*face down*, *lean against*, *overflow* and *bite off more than you can chew* were right with the earlier prompt, *unplug* could also mean plugging in. With the new prompt *whisper* and *kettle* were right, and *harmonica* is still wrong. An earlier wording of the new section without the advice on the subject still gave a standing table.
+
+**Checking.** 20 of these pictures in one request, with word and meaning, without the description. No API key.
+
+| Model | Result | Tokens per picture (in, out) | Time for 20 |
+|---|---|---|---|
+| Opus 5.6 | called no wrong picture correct | 440, 63 | 13 s |
+| Sonnet 5.6 | called no wrong picture correct | 440, 109 | 17 s |
+| Haiku 5.5 (15 pictures) | called the standing chair, the forward cap and the closed door correct | 500, 60 | 5 s for 9 |
+| Codex, default model (6 pictures) | caught all four wrong ones | not separable | 12 s for 6 |
+
+At 256 instead of 512 pixels no wrong picture became correct for Opus or Sonnet, with 180 input tokens per picture. "Right" and "wrong" are the judgment of one person looking at the pictures. False alarms on good pictures were not measured.
+
+- **In the browser.** Headless Chrome with a copy of the app on another port and fake cards: new picture, own description, asking and cancelling, using and keeping, in Review and in the Library, also for an exported card. No script errors.
+- **Better descriptions.** The app's request with the rejected description and one sentence about the mistake, answered by real Claude Code and drawn once. *upside down* became a right handstand, and *inside out* became trouser pockets pulled out, also right.
+- **Tests.** 524 passed, 9 skipped in Docker, plus 8 JavaScript checks.
+- **Still open.** The same request through the running `./vocab` loop.
+
+### Familiar situations and believable damage · 26 December 2026
+
+With the learner's request, two existing cards were read in read-only mode: text, description, recipe and picture. Nothing on them changed. New pictures used the same model, settings and seed.
+
+| Word | Earlier master prompt | Final master prompt |
+|---|---|---|
+| dented | wrong, a can with a round hole | right, a car door pushed in |
+| upside down | wrong, a standing chair (the existing card) | right, a girl hanging from a bar |
+| chipped | right, but a very large piece is missing | right, a small chip on the rim |
+| swollen | unclear, a red blob for a foot | wrong, a pink lump stuck on the ankle |
+| warped | unclear | unclear, the bend is small |
+| inside out | partly | unclear, seams look like decoration |
+| wrinkled, lantern | not drawn | right |
+
+*cracked*, *torn*, *leak* and *squeeze* were right with the version before the final one. *bent* was right for one checker and uncertain for the other.
+
+- **What fixed the dent.** The same model, with "crumpled" or "bent inward" and a cause on a car door or a squeezed can, drew a believable dent four times out of five. The fifth, a car backed into a post, put the dent on the post. Three of these descriptions were written by hand, one came from the final prompt and one from **Ask Claude for a better one** with the real card. Three descriptions of the hollow as a shape gave a hole or a pressed panel, also on a car door.
+- **Independent check.** Sonnet and Opus judged 23 pictures in random order. Both called both existing cards incorrect, and the new *dented* and *upside down* correct. Sonnet was uncertain about the second dented car.
+- **Tests.** 524 passed, 9 skipped in Docker, plus 8 JavaScript checks.
+- **Still open.** One picture per description, so no error rate. Codex did not write descriptions with the new prompt.

@@ -66,6 +66,9 @@ class Autopilot:
             raise ValueError("The picture engine is not running.")
         if part in ("answer", "example") and not (self.model and self.model.available()):
             raise ValueError("No local AI model is installed.")
+        if part == "image" and drafts.shown_picture(draft):
+            drafts.try_picture(self.database, draft_id)
+            return self.wake()
         self.redo[(draft_id, part)] = draft["fields"].get(part, "")
         self.forget_failures({draft_id})
         self.wake()
@@ -146,6 +149,7 @@ class Autopilot:
         self.refresh_anki()
         self.fill_from_glossary()
         while not self.interrupted():
+            self.draw_trials()
             promised = set(self.automatic.draft_ids()) if self.automatic else set()
             asked = set(self.asked)
             wanted = promised | asked | {draft_id for draft_id, _ in list(self.redo)}
@@ -282,7 +286,7 @@ class Autopilot:
                     and (pictures or self.images.available()))
 
     def steps(self, draft):
-        if describer.KEY in draft["field_meta"]:
+        if describer.unwritten_card(draft):
             return []  # Claude or Codex writes this card. The local AI must not be faster.
         return [step for step in self.needs(draft) if self.key(draft, step) not in self.failed
                 and not (step == "audio" and self.skip_audio)]
@@ -294,7 +298,7 @@ class Autopilot:
         """Parts that are still missing, also those that failed. With pictures, a stopped picture engine counts too."""
         if draft["kind"] not in ("ready", "meaning", "media"):
             return []
-        if describer.KEY in draft["field_meta"]:
+        if describer.unwritten_card(draft):
             return [describer.KEY]
         wanted, fields, meta = self.options(), draft["fields"], draft["field_meta"]
         steps = []
@@ -422,6 +426,23 @@ class Autopilot:
                         overview.keep_revision(self.database, draft["id"], partial(self.attach_picture, draft, recipe))
             except ValueError as exc:
                 self.fail(draft, "image", exc)
+
+    def draw_trials(self):
+        """Pictures that the learner asked for come first. Each waits beside the current one."""
+        for draft in drafts.waiting_trials(self.database) if self.images else ():
+            if self.stopping.is_set():
+                return
+            trial = draft["field_meta"]["image"]["trial"]
+            self.message, self.working = "Drawing a new picture", {draft["id"]: STAGES["image"]}
+            try:
+                with self.heavy_gate:
+                    digest, recipe_key = media.draw_image(
+                        self.database, self.images.recipe(trial["prompt"][:MAX_PROMPT], trial["seed"]), self.images)
+                result = {"digest": digest, "recipe_key": recipe_key}
+            except ValueError as exc:
+                result = {"error": str(exc)}
+            drafts.finish_trial(self.database, draft["id"], trial["id"], result)
+        self.working = {}
 
     def attach_picture(self, draft, recipe, revision):
         with storage.connection(self.database) as db:

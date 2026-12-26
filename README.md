@@ -113,6 +113,7 @@ A chat in the browser cannot read or write files for this app, so here you carry
 - A clean answer is imported at once. If a word is missing, unreadable or has another meaning than your card, the app shows it first and asks.
 - The descriptions are detailed, so a long list comes in several answers. If an answer stops early, write "continue" in the chat. Paste both parts together, or one after the other.
 - The picture description is used word for word. The app only adds its picture style at the end. You can read and change it in **Review**. Empty the field to get the imported text back.
+- **A picture shows the wrong thing?** Open the card in **Review** or in the **Library**. Press **New picture** for another try, change the description, or say what is wrong and press **Ask Claude for a better one**. The new picture appears next to the old one, and you choose. Everything else on the card stays. For a card that is already in Anki, save the new picture and put it on the note there. The app does not change notes in Anki.
 - Your own description comes first, then the imported one, then the one from the local AI. Your own text, pictures and approved cards change only if you choose that.
 - You can also save the answer as a `.json` file and use **Import a file or a table**.
 - To use the request without the app, copy [the master prompt](src/vocab/ai-prompt.md) and write your words below it.

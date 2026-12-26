@@ -27,6 +27,11 @@ def waiting(card):
     return KEY in card["field_meta"] and card["field_meta"][KEY]["tries"] < TRIES
 
 
+def unwritten_card(card):
+    """A card without its text. One that only waits for a better picture description is complete."""
+    return KEY in card["field_meta"] and not drafts.redescribed(card["field_meta"])
+
+
 def load(db):
     row = db.execute("SELECT value_json FROM settings WHERE key=?", (KEY,)).fetchone()
     return json.loads(row[0]) if row else {}
@@ -71,8 +76,8 @@ def choose(db, name):
 
 def marked(db):
     return [drafts.get(db, row["id"]) for row in db.execute(
-        """SELECT id FROM draft WHERE state IN ('draft','approved')
-           AND json_extract(field_meta_json,'$.describe') IS NOT NULL ORDER BY id""").fetchall()]
+        """SELECT id FROM draft WHERE json_extract(field_meta_json,'$.describe') IS NOT NULL AND (state IN ('draft','approved')
+           OR (state='exported' AND json_extract(field_meta_json,'$.describe.redo'))) ORDER BY id""").fetchall()]
 
 
 def write(db, draft_id, meta):
@@ -153,7 +158,8 @@ def next_request(database, found=(), worker="1"):
         identifier = str(uuid4())
         job["open"][worker] = {"request": identifier, "name": name, "until": later(PATIENCE), "words": words}
         storage.set_setting(db, KEY, {**load(db), "job": job})
-        return identifier, name, assistant.message(entries, overview.preferences(db)["meaning_language"])
+        return identifier, name, assistant.message(entries, overview.preferences(db)["meaning_language"],
+                                                   redo=any(word.get("redo") for word in words))
 
 
 def receive(database, identifier, raw):
@@ -300,6 +306,21 @@ def ask(database, ids):
     return len(cards)
 
 
+def improve(database, draft_id, problem=""):
+    """Ask for a better description, because the picture shows the wrong thing. The card keeps both until the learner chooses."""
+    with storage.connection(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        card = drafts.get(db, draft_id)
+        if card["state"] not in ("draft", "approved", "exported"):
+            raise ValueError("This card was removed.")
+        if waiting(card):
+            raise ValueError("This card already waits for a description.")
+        picture = card["field_meta"].get("image", {})
+        old = picture.get("trial", {}).get("prompt") or picture.get("prompt", "")
+        write(db, draft_id, {**card["field_meta"], KEY: {"tries": 0, "redo": True, "old": old,
+                                                         "problem": " ".join(problem.split())[:300]}})
+
+
 def suggested(card):
     """Whether the picture of this card is still up to the local AI."""
     picture = next((asset for asset in card["assets"] if asset["slot"] == "image"), None)
@@ -336,7 +357,7 @@ def status(database, found=None):
     done = state.get("job", {}).get("done", ())
     options = {item: label + ("" if connected or item in found else " (not connected)")
                for item, label in ASSISTANTS.items() if item in (found or ()) or item == remembered}
-    return {"name": ASSISTANTS[name], "chosen": name, "connected": connected, "options": options,
+    return {"name": ASSISTANTS[name], "chosen": name, "connected": connected, "ready": name in (found or ()), "options": options,
             "found": {item: ASSISTANTS[item] for item in found or ()}, "done": len(done), "file": state.get("file"),
             "waiting": sum(waiting(card) and card["id"] not in done for card in cards), "reason": state.get("reason"), "answer": state.get("answer"),
             "left": [card["fields"]["term"] for card in cards if not waiting(card)]}

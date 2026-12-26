@@ -207,14 +207,41 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
 
     @app.post("/cards/<int:draft_id>/picture")
     def card_picture(draft_id):
-        """Save the picture description. A changed one is drawn right away."""
+        """Draw a changed description right away. A picture that is there stays until the learner chooses the new one."""
+        revision, text = request.form.get("revision", type=int), request.form.get("prompt", "")
         try:
-            revision = drafts.describe(database, draft_id, request.form.get("revision", type=int),
-                                       request.form.get("prompt", ""))
+            with storage.connection(database) as db:
+                draft = drafts.get(db, draft_id)
+            if drafts.shown_picture(draft) or draft["state"] == "exported":
+                drafts.try_picture(database, draft_id, text)
+            else:
+                revision = drafts.describe(database, draft_id, revision, text)
         except ValueError as exc:
             return {"error": str(exc)}, 409
         if autopilot:
             autopilot.forget_failures({draft_id})
+            autopilot.wake()
+        return {"revision": revision}
+
+    @app.post("/cards/<int:draft_id>/picture/<any(new,use,drop,improve):action>")
+    def card_picture_choice(draft_id, action):
+        revision = request.form.get("revision", type=int)
+        try:
+            if action == "use":
+                revision = drafts.use_trial(database, draft_id, revision)
+            elif action == "drop":
+                drafts.drop_trial(database, draft_id)
+            elif action == "improve":
+                if not describer.status(database, connected())["ready"]:
+                    raise ValueError("Claude Code or Codex is not connected. Run ./vocab in a terminal.")
+                describer.improve(database, draft_id, request.form.get("problem", ""))
+            elif not (autopilot and autopilot.images and autopilot.images.available()):
+                raise ValueError("The picture engine is not running.")
+            else:
+                drafts.try_picture(database, draft_id)
+        except ValueError as exc:
+            return {"error": str(exc)}, 409
+        if autopilot:
             autopilot.wake()
         return {"revision": revision}
 
@@ -826,7 +853,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
             word = library.one(database, term_id, **in_progress())
         except ValueError:
             abort(404)
-        return render_template("library_word.html", word=word, can_record=word["open"] and can_record(word["card"], autopilot.options() if autopilot else None),
+        return render_template("library_word.html", word=word, describe=describer.status(database, connected()), can_record=word["open"] and can_record(word["card"], autopilot.options() if autopilot else None),
                                can_draw=bool(autopilot and autopilot.images and autopilot.images.available()),
                                can_write=can_write())
 
@@ -1262,6 +1289,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         try:
             if request.form.get("action") == "remove":
                 media.remove_asset(database, draft_id, revision, "image")
+                drafts.drop_trial(database, draft_id)
                 overview.lock_media(database, draft_id, "image")
             else:
                 upload = request.files.get("image")
@@ -1269,6 +1297,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
                     raise ValueError("Choose a local PNG image.")
                 digest = media.store_image(database, upload.stream.read(media.MAX_AUDIO_BYTES + 1))
                 media.attach_asset(database, draft_id, revision, "image", digest, {"source": "manual"})
+                drafts.drop_trial(database, draft_id)
         except (ValueError, OSError) as exc:
             if wants_json():
                 return {"error": str(exc)}, 409

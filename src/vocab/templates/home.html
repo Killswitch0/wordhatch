@@ -54,9 +54,15 @@
             <span class="row"><button type="button" class="link" data-again="image">New picture</button>
             <button type="button" class="link" id="own-picture">Use my own</button><button type="button" class="link" id="no-picture">Remove</button></span></div>
           <input type="file" id="picture-file" accept="image/*" hidden>
+          <div class="trial" id="trial" hidden>
+            <p id="trial-note" role="status"></p>
+            <div class="row" id="trial-pictures"><figure><img id="trial-old" alt="Picture on the card"><figcaption>On the card</figcaption></figure><figure><img id="trial-new" alt="New picture"><figcaption>New</figcaption></figure></div>
+            <div class="row"><button type="button" data-trial-action="use">Use the new one</button><button type="button" class="secondary" data-trial-action="drop"></button></div>
+          </div>
           <label for="review-prompt">Picture description <small id="review-prompt-source"></small></label>
           <textarea id="review-prompt" rows="6" maxlength="1800" placeholder="No picture description yet"></textarea>
-          <small>A changed description is drawn right away. Empty it to undo your changes.</small>
+          <small>A changed description is drawn right away, and you choose between both pictures. Empty it to undo your changes.</small>
+          {% if board and board.describe.ready %}<div class="row ask-better"><input id="review-problem" maxlength="300" aria-label="What is wrong with the picture?" placeholder="What is wrong? (optional)"><button type="button" class="link" data-trial-action="improve">Ask {{ board.describe.name }} for a better one</button></div>{% endif %}
           <p id="review-note" role="status"></p>
           <p><a id="review-details">Tags, own audio and more</a></p>
           <div class="row spread"><span class="row"><button type="button" class="secondary" data-step="-1" aria-label="Previous card">←</button><button type="button" class="secondary" data-step="1" aria-label="Next card">→</button></span>
