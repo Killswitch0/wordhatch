@@ -2,7 +2,7 @@
 
 Wordhatch turns words and phrases into reviewed Anki cards on your computer. The app remembers previous encounters, checks duplicates across decks, and makes meanings, examples, IPA, audio and pictures.
 
-- **Claude Code or Codex** writes the meanings and picture descriptions, with the login you already have. No API key is needed. Your new words are sent to Anthropic or OpenAI for this.
+- **The AI provider you choose** writes the meanings and picture descriptions. Claude Code and Codex are supported equally, with the login you already have and no API key. Your new words are sent to Anthropic or OpenAI for this. A local AI is also possible.
 - **Your computer** records the audio, draws the pictures and keeps all your data.
 - **Qwen 9B**, a local AI, is optional. It writes the text without internet, but describes pictures less exactly.
 
@@ -28,7 +28,7 @@ After that, one command starts everything and opens the page:
 ./vocab
 ```
 
-Setup finds Claude Code and Codex by itself. If you have both, choose one on the page. It asks a question only if it finds neither.
+Setup finds Claude Code and Codex by itself. If you have both, the page asks you once which one to use. The app has no favorite. It asks a question only if it finds neither.
 
 | Other tasks | Command |
 |---|---|
@@ -40,7 +40,7 @@ Setup finds Claude Code and Codex by itself. If you have both, choose one on the
 
 | Setup | Downloads | Free space needed |
 |---|---|---|
-| Recommended, `./vocab setup` | about 5 GB: pictures and voice | 7 GB |
+| Standard, `./vocab setup` | about 5 GB: pictures and voice | 7 GB |
 | With local AI, `./vocab setup offline` | about 12 GB: the same and Qwen 9B | 14 GB |
 
 Setup checks downloaded files, resumes interrupted downloads, skips complete files and never deletes models. The app itself never downloads models.
@@ -51,7 +51,7 @@ Setup checks downloaded files, resumes interrupted downloads, skips complete fil
 2. Run `./vocab setup offline`.
 3. Start with `./vocab`. If Claude Code or Codex is connected too, choose **Local AI** in **Settings**.
 
-You can do this at any time later. Without any AI, the app still makes audio, and you write the meanings yourself or [copy them from a chat](#by-hand-with-chatgpt-or-claude-in-the-browser).
+You can do this at any time later. Without any AI, the app still makes audio, and you write the meanings yourself or [copy them from a chat](#by-hand-with-any-ai-chat).
 
 ### Change who writes the cards
 
@@ -67,7 +67,7 @@ Open **http://127.0.0.1:8787** if the browser does not open automatically. Daily
 | Linux, ARM64 and x86-64 | The core app is tested on every push: adding, reviewing and editing words. Audio, pictures, Anki and `./vocab` are not tested on a real Linux machine. |
 | Windows | Not tested. There is no setup script. |
 
-Start only the core app with `docker compose --env-file /dev/null up --build -d` and open **http://127.0.0.1:8787**. Without the script, no AI is connected, but you can [copy meanings from a chat](#by-hand-with-chatgpt-or-claude-in-the-browser).
+Start only the core app with `docker compose --env-file /dev/null up --build -d` and open **http://127.0.0.1:8787**. Without the script, no AI is connected, but you can [copy meanings from a chat](#by-hand-with-any-ai-chat).
 
 Only two parts depend on the system: the script, and the picture engine it installs, which is built for Apple graphics chips and macOS 26. The app reaches the engine through a local address, so a build for another system could take its place.
 
@@ -80,39 +80,40 @@ Only two parts depend on the system: the script, and the picture engine it insta
 
 On first connection, choose **Connect Anki**, review the open profile, note type and field mappings, then confirm. The app remembers mapping choices and vocabulary history. Nothing is written to Anki unless you confirmed the profile and deck for those cards.
 
-### Better cards with Claude or Codex, without copying
+### Cards from your AI provider, without copying
 
-This is the normal way. Claude and Codex know better than the local AI how things look. The pictures are still drawn on your computer. `./vocab` connects what is installed and signed in.
+Large external models usually describe how things look more exactly than the small local AI. The pictures are still drawn on your computer. `./vocab` connects what is installed and signed in.
 
 1. Type your words. Add a hint in brackets where a word has several meanings: `bank (side of a river)`.
-2. Leave **Get meanings and picture descriptions from** ticked and press **Add words**. If you have both, choose Claude or Codex next to it.
+2. Leave **Get meanings and picture descriptions from** ticked and press **Add words**. If you have both, choose one next to it. Until you choose, new cards wait.
 
-That is all. The page shows **Waiting for AI descriptions**, **Descriptions received. Generating cards** and **Completed**. For cards you already have, press **Better pictures with ChatGPT or Claude**, tick them and press **Ask Claude**, **Ask Codex** or, if you have both, **Ask for descriptions**.
+That is all. The page shows **Waiting for AI descriptions**, **Descriptions received. Generating cards** and **Completed**. For cards you already have, press **Better pictures with external AI**, tick them and press **Generate descriptions**.
 
 - The words, with any meaning and example already on the card, are sent to Anthropic (Claude) or OpenAI (Codex). Untick the box to keep them on your computer. The app remembers your choice.
 - It uses the limits of your Claude or ChatGPT plan, not an API key. A list of any length is split into groups of ten, and three groups are written at the same time. Finished groups are saved. Pictures and audio start when the whole list is written. Under **Last paste** you can then download it as one JSON file.
 - Your last choice also counts for cards that still wait. If you choose **Local AI** in Settings, waiting words are not sent out any more.
-- **Needs attention** says what went wrong. After a failure or a usage limit the app tries again by itself for about four hours. You can also press **Try again now**, **Use Codex instead** (or Claude) or **Use the local AI** (**Continue without AI** if no text model is installed). An answer that could not be used is saved and linked.
+- **Needs attention** says what went wrong. After a failure or a usage limit the app tries again by itself for about four hours. You can also press **Try again now**, **Use … instead** for the other provider or **Use the local AI** (**Continue without AI** if no text model is installed). An answer that could not be used is saved and linked.
 - You can close the page or restart the app at any time. Waiting cards continue, and finished groups are not written again. Words you add meanwhile form the next list.
 
-### By hand, with ChatGPT or Claude in the browser
+### By hand, with any AI chat
 
 A chat in the browser cannot read or write files for this app, so here you carry the text by copy and paste.
 
 **New words**
 
 1. Type the words into the box, one per line. Add a hint in brackets where a word has several meanings: `bank (side of a river)`.
-2. Press **Copy request for ChatGPT or Claude** and paste it into a chat there.
+2. Press **Copy request for an AI chat** and paste it into the chat you prefer.
 3. Copy the whole answer, paste it into the same box and press **Add words**. For an overnight run, also tick **Automatically export to Anki when generation is complete**.
 
 **Cards you already have**
 
-1. Press **Better pictures with ChatGPT or Claude** above your cards, tick the cards and press **Copy request**.
+1. Press **Better pictures with external AI** above your cards, tick the cards and press **Copy request**.
 2. Paste the answer into the box on that page and press **Import answer**.
 
 - A clean answer is imported at once. If a word is missing, unreadable or has another meaning than your card, the app shows it first and asks.
 - The descriptions are detailed, so a long list comes in several answers. If an answer stops early, write "continue" in the chat. Paste both parts together, or one after the other.
 - The picture description is used word for word. The app only adds its picture style at the end. You can read and change it in **Review**. Empty the field to get the imported text back.
+- **A picture shows the wrong thing?** Open the card in **Review** or in the **Library**. Press **New picture** for another try, change the description, or say what is wrong and press **Get a better description**. The new picture appears next to the old one, and you choose. Everything else on the card stays. For a card that is already in Anki, save the new picture and put it on the note there. The app does not change notes in Anki.
 - Your own description comes first, then the imported one, then the one from the local AI. Your own text, pictures and approved cards change only if you choose that.
 - You can also save the answer as a `.json` file and use **Import a file or a table**.
 - To use the request without the app, copy [the master prompt](src/vocab/ai-prompt.md) and write your words below it.
@@ -143,6 +144,7 @@ Make a backup in Anki first (**File → Create Backup**).
 - **Switch profiles.** In Anki, use **File → Switch Profile**. The app follows within about 10 seconds while its page is open, without a restart. Each new profile needs **Set up** once. After that its setup returns by itself.
 - **See which profile is connected.** The home page shows **Connected to Anki profile …** with a green dot. The profile is shown again before you add cards. If Anki has a profile open that the app does not know, the app reads no cards from it and adding is off.
 - **Add cards to a new deck.** This is the normal choice, and the app creates the deck for you. You do not need to make an empty deck in Anki. You can change the suggested name. A name that is already used is refused.
+- **Send a finished deck to another profile.** Switch the profile in Anki, open **Decks** and press **Export … cards** next to a deck. Check the profile and the deck name, then confirm. Text, audio and pictures are used as they are, and nothing is generated. Words that this profile already has are left out. The first profile is not touched.
 - **Your existing decks** are only read, to find words you already have. To add cards to one, choose **A deck I already have**, pick the deck and tick the box. The app never picks one for you and never uses the Default deck as a fallback. It has no commands to edit, move or delete notes, cards or decks, or to change reviews, note types, templates or settings. Media files never replace existing ones.
 - **Duplicates** are checked in all decks of the open profile, unless you limited the check in Anki setup, and in the cards the app added to that profile. Words in your test profile do not count as duplicates in your real one. Words you chose to skip or ignore are remembered everywhere.
 - **If something changes** after you see the confirmation, such as the profile, a deck, the note type or a card, nothing is added and you confirm again.

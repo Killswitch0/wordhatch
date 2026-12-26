@@ -1,4 +1,4 @@
-"""Cards written by ChatGPT or Claude. The learner carries the text, or describer.py exchanges it with Claude Code or Codex.
+"""Cards written by an external AI. The learner carries the text from any AI chat, or describer.py exchanges it with Claude Code or Codex.
 
 The app writes a request, and reads the answer like any other paste. This module decides what an answer may change.
 The learner's own text, descriptions, pictures and approved cards change only after an explicit choice.
@@ -15,6 +15,9 @@ from .parsing import parse_batch
 PROMPT = Path(__file__).with_name("ai-prompt.md").read_text(encoding="utf-8")
 REQUEST = "ai_request"  # The words of the last request, to notice what an answer forgot or added.
 CHOICES = {"skip": "Leave it out", "use": "Use it on this card", "separate": "Make a separate card", "add": "Add it"}
+REDO = """
+Some items have a `rejected_image_prompt`. The picture drawn from it did not show the meaning, and `problem` may say what was wrong. Find out why the image model could misread it. Then write a clearly different `image_prompt`, often with another subject or view on which the meaning is easier to see. Do not copy these two fields into your answer.
+"""
 HINT = re.compile(r"\s*[(\[\t:;=–—]|\s+-\s")
 LABEL = 120
 
@@ -30,13 +33,20 @@ def entry(card):
     fields, hint = card["fields"], card["field_meta"].get("describe", {}).get("hint")
     details = {"id": card["id"], "word": f"{fields['term']} ({hint})" if hint else fields["term"],
                "meaning": fields["answer"] or (not hint and card["purpose"]), "example": fields["example"]}
+    word = {"word": fields["term"], "key": key(fields["term"], card["language"]), "card": card["id"]}
+    if drafts.redescribed(card["field_meta"]):
+        mark = card["field_meta"]["describe"]
+        details.update(rejected_image_prompt=mark["old"], problem=mark["problem"])
+        word["redo"] = True
     return (json.dumps({name: value for name, value in details.items() if value}, ensure_ascii=False),
-            {"word": fields["term"], "key": key(fields["term"], card["language"]), "card": card["id"]})
+            word)
 
 
-def message(entries, meaning_language=""):
+def message(entries, meaning_language="", redo=False):
     note = (f"\nWrite each new `meaning` as a short translation into the language with the code {meaning_language}.\n"
             if meaning_language else "")
+    if redo:
+        note += REDO
     return PROMPT + note + "\n" + "\n".join(entries) + "\n"
 
 
@@ -70,7 +80,9 @@ def asked(db, batch):
     """Words of the last request that no other answer has brought back yet. An answer from describer.py knows its own."""
     own = json.loads(batch["options_json"]).get("asked")
     if own is not None:
-        return [word for word in own if drafts.get(db, word["card"])["state"] in ("draft", "approved")]
+        cards = [(word, drafts.get(db, word["card"])) for word in own]
+        return [word for word, card in cards if (drafts.redescribed(card["field_meta"]) if word.get("redo")
+                                                 else card["state"] in ("draft", "approved"))]
     row = db.execute("SELECT value_json FROM settings WHERE key=?", (REQUEST,)).fetchone()
     return [word for word in (json.loads(row[0]) if row else []) if word.get("batch") in (None, batch["id"])]
 
@@ -200,6 +212,15 @@ def fill(db, card, details, batch_id):
 def place(db, batch, locator, identity, term, details):
     """Decide where one card of the answer goes. Called for the preview, which is rolled back, and for the import."""
     chosen = json.loads(batch["options_json"]).get("choices", {}).get(locator)
+    again = db.execute("""SELECT id FROM draft WHERE id=? AND json_extract(field_meta_json,'$.describe.redo')
+                          AND term_id IN (SELECT id FROM term WHERE id=? OR merged_into=?)""",
+                       (details.get("card"), term["id"], term["id"])).fetchone()
+    if again and "image_prompt" in details:
+        text = details["image_prompt"]
+        drafts.set_trial(db, again["id"], drafts.new_trial(text, "external") if text else {
+            "id": "", "error": "The answer says that no picture can show this meaning."})
+        return registry.decision("duplicate", "A new picture description for your card.", [term["id"]], "describe",
+                                 draft_id=again["id"], policy=registry.policy(db))
     cards = open_cards(db, term["id"])
     by_number = next((card for card in cards if card["id"] == details.get("card")), None)
     if not by_number and (not cards or term["ignored_at"] or case_collision(identity.display, term["display"], identity.key)):
@@ -226,7 +247,7 @@ def place(db, batch, locator, identity, term, details):
             fill(db, drafts.get(db, draft_id), details, batch["id"])
             return dict(result, category="new", action="prepare", draft_id=draft_id, reason="A separate card for another meaning.")
         if fill(db, card, details, batch["id"]):
-            return dict(result, action="describe", reason="The answer from ChatGPT or Claude was added to your card.")
+            return dict(result, action="describe", reason="The answer from the AI was added to your card.")
     except ValueError as exc:
         return dict(result, reason=str(exc))
     return dict(result, reason="Your card already has this description.")

@@ -116,7 +116,7 @@ def anki_preamble(text, options):
 
 
 def is_answer(text):
-    """Whether this is JSON from ChatGPT or Claude. No list of words looks like that."""
+    """Whether this is JSON from an AI chat or provider. No list of words looks like that."""
     return bool(ANSWER_START.search(text))
 
 

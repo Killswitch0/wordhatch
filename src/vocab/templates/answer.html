@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Answer from ChatGPT or Claude · Wordhatch{% endblock %}
+{% block title %}Answer from an AI chat · Wordhatch{% endblock %}
 {% macro words(rows) %}{{ rows|map(attribute='word')|join(', ') }}{% endmacro %}
 {% block main %}
   {% set waiting = not batch.confirmed_at %}

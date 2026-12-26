@@ -277,6 +277,38 @@ Trade-off. The first picture comes later, and after a usage limit finished descr
 
 The app is meant to stay neutral. Only `./vocab` is limited to macOS on Apple Silicon so far, because it downloads a Metal build of the picture engine and uses macOS commands. The documents claim other systems only as far as they are tested. Revisit when someone can test a setup script on another system.
 
+## D30 · A new picture beside the old one
+
+26 December 2026. After about 700 cards the pictures look good, but a few show the wrong thing, such as a standing chair for *upside down*.
+
+- **Two causes.** A state word alone does nothing: "an upside-down chair on a table" gave a standing chair, and *inside out*, *backwards* and *face down* failed the same way. FLUX.2 klein also repairs unusual states against a correct description. An overturned table with "four legs pointing up" got a second top, and a crooked cake became straight.
+- **Two real cards.** The *upside down* and *dented* cards were read from the registry in read-only mode. The chair description was right ("all four legs pointing straight up"), and the image model ignored it. The can description asked for a "large deep hollow" with edges and a "dark center", and the model cut that shape out of the metal.
+- **Master prompt.** One new section with three questions: the familiar everyday situation, the condition that makes the picture true, and the nearest wrong idea. Position and direction are written as geometry. A changed surface is written in everyday words with its cause, on a whole familiar thing. Our first version asked for geometry everywhere and still gave a can with a window. The prompt grew from 8,536 to 10,792 characters. The descriptions stayed the same length (737 instead of 727 characters on average), but Claude thinks longer: 5,154 instead of 2,536 output tokens and 45 instead of 21 seconds for eight words, measured once. No rule names a single word. Mistakes become rarer, they do not end.
+- **The learner chooses.** A new picture, from the same or another description, waits in `field_meta.image.trial` beside the current one. Text, audio, approval and revision stay as they are until **Use the new one**. Before, a new picture replaced the old one at once. No migration.
+- **Get a better description** uses the existing exchange. The request carries the rejected description and what the learner says is wrong. Only the new description is taken from the answer.
+- **Cards already in Anki** can get a new picture to save by hand. The app still never changes a note. The pinned add-on has `notes.update`, which writes only the named fields and touches no card or schedule, so replacing one picture is possible. It would change a core rule and needs a separate decision and a live test.
+- **No automatic check yet.** Claude Code (images in `stream-json` input) and Codex (`--image`) can judge pictures with the existing login. See [evidence](validation.md#wrong-pictures-and-checking-them--26-december-2026). Haiku called the standing chair correct, so a cheap first pass misses exactly these errors. Sorting words by risk first saves little, because checking everything is cheap.
+
+## D31 · No preferred AI provider
+
+26 December 2026. The app supports Claude Code and Codex and stays neutral between them.
+
+- **No default between two.** Until now Claude was used if both were connected and nothing was chosen, only because it came first in a list. Now the words are saved, the cards wait and the page asks once. This changes the rule of D24 and D26 for this case. One connected provider is still used without a question.
+- **Choices are kept.** A saved choice stays, also if it came from the old default, because the app cannot tell the two apart. **Settings** changes it.
+- **Words.** Pages speak of the AI provider or an AI chat. A provider is named where the learner chooses it, where words are sent to it, or where it behaves differently. Lists are in alphabetical order.
+- **Facts stay.** Measured differences, such as those in D22 and D27, are kept with their evidence. Older entries here and in the validation log keep the names used then.
+
+## D32 · Finished decks for another profile
+
+26 December 2026. An exported card could not be sent again. Pasting its word in another profile made a new card with new text and usually a new picture.
+
+- **A deck is what the receipts say.** The Decks page groups confirmed exports by profile and deck name, so there is no new table and no migration, and older exports are included. The name is the one from the export, also if the deck was renamed in Anki later.
+- **Copies, only while sending.** After the confirmation each card is copied with its text, tags and media references, as **Add it again** does. The old card and its receipt stay. Copies that did not arrive are removed, so the deck simply offers them again. A card with an unclear outcome stays protected. Background work leaves finished copies alone.
+- **The same checks.** The confirmation page, the live comparison and the sender are the existing ones. The open profile decides what is a duplicate. Words that were deleted there stay out and need **Add it again**.
+- **Second meanings** go too, but not beside a note that the app did not make, because that note may already have this meaning.
+- **Related words.** A card that was exported before does not ask again about words the learner already saw here. Only a related note that the profile itself brings, such as its own *harbor* for *harbors*, still holds the card back.
+- **Two cards for one word** in one manual export: the second was refused, because its permission was fixed before the first arrived. The sender now sends it in a second round. This also repairs normal exports.
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.

@@ -116,8 +116,8 @@ find_assistants() {
             echo "AI for the cards: the local AI on this computer"
         else
             echo "No AI is connected, so meanings stay blank. You have two choices:"
-            echo "  Best cards: install Claude Code or Codex, sign in once, then run ./vocab again."
-            echo "  Without internet: run ./vocab setup offline (Qwen 9B, 7 GB)."
+            echo "  External provider: install Claude Code or Codex, sign in once, then run ./vocab again."
+            echo "  Local AI, works without internet: run ./vocab setup offline (Qwen 9B, 7 GB)."
         fi
         ;;
     esac
@@ -184,7 +184,7 @@ END
         echo "Downloading Qwen 9B"
         docker model pull "hf.co/$TEXT_MODEL" ||
             fail "Qwen could not be downloaded. Check that Docker Model Runner is on in Docker Desktop and run ./vocab setup offline again."
-        [ -z "$found" ] || echo "To use Qwen instead of Claude or Codex, choose Local AI in Settings."
+        [ -z "$found" ] || echo "To use Qwen instead of an external provider, choose Local AI in Settings."
     fi
     echo "Building the app"
     everyday build -q >/dev/null && trial build -q >/dev/null || fail "The app could not be built. The reason is shown above."

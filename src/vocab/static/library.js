@@ -206,7 +206,8 @@ document.getElementById("check-anki")?.addEventListener("submit", async (event) 
 
 // The preview. Open cards can be changed here. Changes are saved when a field is left.
 const word = () => document.getElementById("word");
-const fields = () => [...word().querySelectorAll("input, textarea")];
+const fields = () => [...word().querySelectorAll("input:not([data-picture]), textarea:not([data-picture])")];
+const pictureFields = () => [...word().querySelectorAll("[data-picture]")];
 const changed = () => fields().filter((field) => field.value.trim() !== field.defaultValue.trim());
 let shownWord = null;
 let faceSide = "back";
@@ -234,7 +235,8 @@ async function showWord(term) {
   const next = new DOMParser().parseFromString(await response.text(), "text/html").getElementById("word");
   if (shownWord !== term) return;
   // Never replace text the learner is changing.
-  if (word().dataset.term === term && (changed().length || fields().includes(document.activeElement))) return;
+  if (word().dataset.term === term && (changed().length || [...fields(), ...pictureFields()].includes(document.activeElement)
+    || pictureFields().some((field) => field.value !== field.defaultValue))) return;
   word().replaceWith(next);
   for (const [part, old] of Object.entries(earlier)) {
     const field = fields().find((item) => item.name === part);
@@ -353,8 +355,27 @@ function previewKey(event) {
   else if (event.key.toLowerCase() === "p") playCard();
 }
 
-preview.addEventListener("change", async () => {
-  if (await save()) showFace();
+// Pictures. A new one waits beside the old one until the learner chooses.
+async function picture(action, data = {}) {
+  const term = shownWord;
+  const box = word();
+  try {
+    const {revision} = await post(`/cards/${box.dataset.card}/picture${action}`, {revision: box.dataset.revision, ...data});
+    box.dataset.revision = revision;
+    for (const field of pictureFields()) field.defaultValue = field.value;
+    document.activeElement?.blur();
+    expecting = Date.now() + 8000;
+    say("");
+    await showWord(term);
+  } catch (error) {
+    say(error.message, true);
+  }
+}
+
+preview.addEventListener("change", async (event) => {
+  if (event.target.id === "word-prompt") {
+    if (await save()) await picture("", {prompt: event.target.value});
+  } else if (!event.target.matches("[data-picture]") && await save()) showFace();
 });
 preview.addEventListener("click", async (event) => {
   const button = event.target.closest("button, a");
@@ -366,6 +387,8 @@ preview.addEventListener("click", async (event) => {
   else if (button.matches("a") && changed().length) {
     event.preventDefault();
     if (await save()) location.assign(button.href);
+  } else if (button.dataset.trialAction) {
+    if (await save()) await picture(`/${button.dataset.trialAction}`, {problem: document.getElementById("word-problem")?.value || ""});
   } else if (button.matches("[data-again], [data-remove], [data-restore], [data-add-again]")) {
     if (!(await save())) return;
     const term = shownWord;

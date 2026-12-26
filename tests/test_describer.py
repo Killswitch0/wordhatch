@@ -103,7 +103,8 @@ def asks_for(desk, headers=BOTH):
 def test_the_learner_chooses_between_claude_and_codex(desk):
     asks_for(desk)
     page = html(desk.web)
-    assert '<option value="claude" selected>Claude' in page and '<option value="codex">Codex' in page
+    assert '<option value="" selected>Choose one' in page
+    assert '<option value="claude">Claude' in page and '<option value="codex">Codex' in page
     desk.paste("harmonica", assistant="codex")
     assert asks_for(desk) == "codex"
     assert '<option value="codex" selected>' in html(desk.web) and '<option value="codex" selected>' in html(desk.web, "/ask-ai")
@@ -113,6 +114,26 @@ def test_the_learner_chooses_between_claude_and_codex(desk):
     assert '<option value="codex" selected>Codex (not connected)' in page and '<option value="claude">Claude</option>' in page
     desk.web.post("/describe/restart", base_url=BASE, data={**form(desk.web), "action": "claude"})
     assert asks_for(desk, CLI) == "claude"
+
+
+@pytest.mark.parametrize("name", ["claude", "codex"])
+def test_two_assistants_without_a_choice_wait_and_the_page_asks_once(desk, name):
+    asks_for(desk)
+    desk.paste("harmonica", assistant="")
+    desk.draw()
+    assert asks_for(desk) is None and not desk.model.asked  # Nothing is sent, and the word is saved.
+    page = html(desk.web)
+    assert "1 card waits for your choice: Claude and Codex are connected" in page
+    assert ">Use Claude</button>" in page and ">Use Codex</button>" in page and "Try again now" not in page
+    settings = html(desk.web, "/settings")
+    assert '<option value="" selected>Choose one' in settings
+    assert desk.web.post("/settings", base_url=BASE, data={**form(desk.web), "language": "en", "writer": "",
+                                                           "policy": "historical"}).status_code == 303
+    assert asks_for(desk) is None  # Saving other settings decides nothing.
+    desk.web.post("/describe/restart", base_url=BASE, data={**form(desk.web), "action": name})
+    assert asks_for(desk) == name
+    page = html(desk.web)
+    assert "Choose one" not in page and f'<option value="{name}" selected>' in page
 
 
 def test_one_installed_assistant_needs_no_choice_and_stays_chosen(desk):
@@ -131,7 +152,7 @@ def test_one_installed_assistant_needs_no_choice_and_stays_chosen(desk):
 
 @pytest.mark.parametrize("how", ["button", "paste"])
 def test_the_other_assistant_takes_over_at_once_when_the_learner_says_so(desk, how):
-    desk.paste("harmonica")
+    desk.paste("harmonica", assistant="claude")
     old = desk.web.post("/describe/next", base_url=BASE, headers=BOTH).headers["X-Vocabulary-Request"]
     desk.reply(old, "Usage limit reached", "failed")
     page = html(desk.web)
@@ -381,8 +402,9 @@ def settings(desk, writer):
 
 def test_settings_choose_who_writes_the_cards(desk):
     connect(desk, "claude codex")
-    assert '<option value="claude" selected>Claude</option>' in html(desk.web, "/settings")
+    assert '<option value="" selected>Choose one</option>' in html(desk.web, "/settings")
     assert settings(desk, "codex") == 303
+    assert '<option value="codex" selected>Codex</option>' in html(desk.web, "/settings")
     desk.paste("harmonica", assistant="codex")
     assert settings(desk, "local") == 303  # Waiting words are not sent out after this.
     assert desk.next() is None and not desk.status()["waiting"]
@@ -474,9 +496,9 @@ def test_existing_cards_get_descriptions_without_copying(desk):
     desk.draw()
     before = cards(desk.database)
     drafts.approve(desk.database, [(before["lantern"]["id"], before["lantern"]["revision"])])
-    assert "Ask Claude" not in html(desk.web, "/ask-ai")
+    assert "Generate descriptions" not in html(desk.web, "/ask-ai")
     desk.next()
-    assert "Ask Claude" in html(desk.web, "/ask-ai")
+    assert "Generate descriptions" in html(desk.web, "/ask-ai")
     ticked = {**form(desk.web), "card": [card["id"] for card in before.values()]}
     assert desk.web.post("/describe/cards", base_url=BASE, data=ticked).status_code == 303
     number, asked = desk.next()

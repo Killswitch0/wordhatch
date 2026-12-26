@@ -210,7 +210,7 @@ def status(db, word, working, problems):
     if word["former"]:
         return "warn", "Deleted in Anki" if word["end_reason"] == "removed_note" else "Changed in Anki"
     if word["exported"]:
-        return "quiet", "Added from here"
+        return "quiet", "Added from here" if sync.receipts(db, word["id"]) else "Added to another profile"
     return "quiet", "Card removed" if card else "No card"
 
 

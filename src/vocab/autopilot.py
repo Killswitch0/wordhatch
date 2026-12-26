@@ -8,7 +8,7 @@ import sqlite3
 from threading import Event, Lock, Thread
 from time import monotonic
 
-from . import (confirmation, decks, describer, drafts, exports, glossary, media, overview, phonetics, profiles, storage,
+from . import (confirmation, decks, describer, drafts, exports, glossary, media, overview, phonetics, profiles, reuse, storage,
                suggestions, sync)
 from .anki import AnkiProfileMismatch, AnkiReadError
 from .parsing import MAX_PROMPT
@@ -66,6 +66,9 @@ class Autopilot:
             raise ValueError("The picture engine is not running.")
         if part in ("answer", "example") and not (self.model and self.model.available()):
             raise ValueError("No local AI model is installed.")
+        if part == "image" and drafts.shown_picture(draft):
+            drafts.try_picture(self.database, draft_id)
+            return self.wake()
         self.redo[(draft_id, part)] = draft["fields"].get(part, "")
         self.forget_failures({draft_id})
         self.wake()
@@ -78,7 +81,7 @@ class Autopilot:
 
     def outdated(self, draft):
         """Generated parts of an unapproved card that were made with older settings."""
-        if draft["state"] != "draft":
+        if draft["state"] != "draft" or reuse.COPY in draft["field_meta"]:
             return []
         meta = draft["field_meta"]
         parts = [name for name in ("answer", "example") if self.model and self.model.available()
@@ -146,6 +149,7 @@ class Autopilot:
         self.refresh_anki()
         self.fill_from_glossary()
         while not self.interrupted():
+            self.draw_trials()
             promised = set(self.automatic.draft_ids()) if self.automatic else set()
             asked = set(self.asked)
             wanted = promised | asked | {draft_id for draft_id, _ in list(self.redo)}
@@ -282,8 +286,8 @@ class Autopilot:
                     and (pictures or self.images.available()))
 
     def steps(self, draft):
-        if describer.KEY in draft["field_meta"]:
-            return []  # Claude or Codex writes this card. The local AI must not be faster.
+        if describer.unwritten_card(draft):
+            return []  # The chosen AI provider writes this card. The local AI must not be faster.
         return [step for step in self.needs(draft) if self.key(draft, step) not in self.failed
                 and not (step == "audio" and self.skip_audio)]
 
@@ -294,8 +298,11 @@ class Autopilot:
         """Parts that are still missing, also those that failed. With pictures, a stopped picture engine counts too."""
         if draft["kind"] not in ("ready", "meaning", "media"):
             return []
-        if describer.KEY in draft["field_meta"]:
+        if describer.unwritten_card(draft):
             return [describer.KEY]
+        if (reuse.COPY in draft["field_meta"] and draft["kind"] == "ready" and draft["id"] not in self.asked
+                and not any(draft_id == draft["id"] for draft_id, _ in list(self.redo))):
+            return []  # It was finished when it was exported the first time.
         wanted, fields, meta = self.options(), draft["fields"], draft["field_meta"]
         steps = []
         redo = {part for draft_id, part in self.redo if draft_id == draft["id"]}
@@ -423,6 +430,23 @@ class Autopilot:
             except ValueError as exc:
                 self.fail(draft, "image", exc)
 
+    def draw_trials(self):
+        """Pictures that the learner asked for come first. Each waits beside the current one."""
+        for draft in drafts.waiting_trials(self.database) if self.images else ():
+            if self.stopping.is_set():
+                return
+            trial = draft["field_meta"]["image"]["trial"]
+            self.message, self.working = "Drawing a new picture", {draft["id"]: STAGES["image"]}
+            try:
+                with self.heavy_gate:
+                    digest, recipe_key = media.draw_image(
+                        self.database, self.images.recipe(trial["prompt"][:MAX_PROMPT], trial["seed"]), self.images)
+                result = {"digest": digest, "recipe_key": recipe_key}
+            except ValueError as exc:
+                result = {"error": str(exc)}
+            drafts.finish_trial(self.database, draft["id"], trial["id"], result)
+        self.working = {}
+
     def attach_picture(self, draft, recipe, revision):
         with storage.connection(self.database) as db:
             now = drafts.get(db, draft["id"])["field_meta"].get("image", {}).get("prompt")
@@ -474,10 +498,14 @@ class Sender:
             with self.anki_lock:
                 self.deliver(selections)
         except AnkiReadError as exc:
-            self.error = f"Nothing was added. {overview.plain(str(exc))}"
+            self.error = f"{'Adding cards stopped' if self.ids else 'Nothing was added'}. {overview.plain(str(exc))}"
         except (ValueError, OSError, sqlite3.Error) as exc:
             self.error = f"Adding cards stopped. {exc}"
         finally:
+            try:
+                reuse.tidy(self.database, [draft_id for draft_id, _ in selections])
+            except sqlite3.Error:
+                pass  # The next start of the app removes them.
             if self.error and self.deck_made and not self.ids:
                 self.error += f" The new deck “{self.destination['name']}” was made and is empty."
             self.phase = "done"
@@ -497,7 +525,7 @@ class Sender:
             exports.fresh_read(self.database, self.reader)
         with storage.connection(self.database) as db:
             refused = [(draft_id, reason) for draft_id, revision in selections
-                       if (reason := confirmation.refusal(db, self.reader, draft_id, revision))]
+                       if (reason := confirmation.refusal(db, self.reader, drafts.get(db, draft_id), revision))]
         self.problems += refused
         selections = [item for item in selections if item[0] not in dict(refused)]
         if not new or not selections:
@@ -516,10 +544,29 @@ class Sender:
             exports.fresh_read(self.database, self.reader)
         return deck_id, selections
 
+    def rounds(self, selections):
+        """A second card for a word is compared with a collection that already holds the first, so it needs its own round."""
+        result, seen = [], {}
+        with storage.connection(self.database) as db:
+            chosen = [(drafts.get(db, draft_id), revision) for draft_id, revision in selections]
+        for draft, revision in sorted(chosen, key=lambda item: bool(item[0]["purpose"])):
+            number = seen[draft["term_id"]] = seen.get(draft["term_id"], 0) + 1
+            if number > len(result):
+                result.append([])
+            result[number - 1].append((draft["id"], revision))
+        return result
+
     def deliver(self, selections):
         deck_id, selections = self.deck(selections)
-        if not selections:
-            return
+        rounds = self.rounds(selections)
+        for number, part in enumerate(rounds):
+            if number and (self.stopped.is_set() or self.runner.error):
+                self.problems += [(draft_id, "It was not sent. Add it again when you are ready.")
+                                  for left in rounds[number:] for draft_id, _ in left]
+                return
+            self.deliver_round(deck_id, part)
+
+    def deliver_round(self, deck_id, selections):
         selections, problems = overview.ready_to_send(self.database, selections, deck_id)
         self.problems += problems
         outcomes = exports.prepare(self.database, self.reader, selections)
@@ -533,13 +580,14 @@ class Sender:
                 if item["state"] == "ready":
                     exports.cancel(self.database, item["id"])
             raise ValueError("The deck changed in Anki after you confirmed. Nothing was added.")
-        self.ids = [item["id"] for _, item in prepared if item["state"] == "ready"]
+        ids = [item["id"] for _, item in prepared if item["state"] == "ready"]
+        self.ids = self.ids + ids
         self.problems += [(draft_id, "It was already handled. Reload the page.") for draft_id, item in prepared
                           if item["state"] != "ready"]
-        if self.ids:
+        if ids:
             self.check_stopped()
             self.phase = "sending"
-            self.runner.start(self.ids)
+            self.runner.start(ids)
             if self.stopped.is_set():
                 self.runner.stop()  # The stop came while the runner was starting.
             self.runner.thread.join()

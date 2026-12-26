@@ -30,6 +30,23 @@ Answer with one JSON array in one code block and nothing else. Write one object 
 
 A meaning, an example or a hint in brackets decides the sense. Otherwise use the most common everyday sense. If a word is in my list twice with different hints, write a separate object for each. The meaning, the example and the picture must always show the same sense.
 
+## Find what must be visible
+
+A good picture shows the meaning at once and is easy to remember. For each item, first settle three things for yourself:
+
+1. **The familiar situation.** Where do people most often see this in everyday life? Take that ordinary thing or moment, in a believable place and with its usual cause if that helps. Everything must be physically possible. Never invent a strange object or scene when a common one shows the meaning.
+2. **The condition that makes it true.** What must be seen so that the word fits, and the usual state and the opposite do not? It can be which part is on top, where something points or moves, what touches what, who acts on whom, or what has changed.
+3. **The nearest wrong idea.** What similar state, action or thing could the picture be mistaken for? Find the visible difference, often what stays whole, connected or unchanged, and describe it. Avoid every word that would also fit the wrong idea.
+
+Then write it for the image model:
+
+- Put the condition into the first two sentences. The image model often turns an unusual state back into the usual one, so a state word alone is not enough.
+- **Position, direction, order:** plain geometry. Write "the left half of the paper lies flat on the right half, with one sharp edge on the left", not only "a folded paper".
+- **A changed surface or shape, such as damage, wear or pressure:** say in everyday words what the material does and what caused it, on the whole familiar thing: "a paper bag that someone has crushed, full of creases". Do not describe the changed place as a shape of its own with an edge, a depth or a center, because the model then cuts it out or adds it as a separate part.
+- Choose a subject that is often photographed in exactly this state. A person, an animal or a simple thing often works better than furniture.
+- Show the state clearly but in a normal degree. An extreme form soon looks like something else.
+- For a movement or change, show the moment in which start, direction and result can all be seen.
+
 ## Know the image model
 
 It is FLUX.2 klein 4B, a small, fast model. It paints beautifully and follows clear shapes well, but it has known weaknesses. Write every image prompt so that they do no harm.
@@ -67,7 +84,7 @@ Think first, without writing it down. How is the subject really built? What is i
 
 **Actions and phrasal verbs.** The one moment in which the movement is clearest: who, body position, hands, the thing they act on and its place.
 
-**Qualities.** The strongest visible result on one thing, such as a thin glass that is just breaking.
+**Qualities and states.** The most typical everyday example, on one whole, ordinary thing in its usual place. The rest of the thing looks normal, so that the change stands out.
 
 **Feelings and abstract ideas.** One to three people in an everyday situation. Show the cause, the face and the whole posture, so that the idea is understood without words.
 
@@ -75,6 +92,6 @@ Think first, without writing it down. How is the subject really built? What is i
 
 Write complete, simple sentences in the present tense. Describe one frozen moment. Leave out praise, mood and style words, such as beautiful, detailed, cartoon, cinematic or 4K, because my app adds the same style to every card.
 
-Before you answer, read each image prompt again as if you had never heard of the subject. Would the text alone lead to the right thing? Does any word or sentence allow a second reading? Do two sentences contradict each other? Correct it, then give only the JSON.
+Before you answer, read each image prompt again as if you had never heard of the subject. Would the text alone lead to the right thing? Would a picture of the usual state, the opposite or the nearest wrong idea fit it too? Then the condition is missing. Could this exist in real life? Does any word or sentence allow a second reading? Do two sentences contradict each other? Correct it, then give only the JSON.
 
 ## My list

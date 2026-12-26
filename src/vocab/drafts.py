@@ -2,6 +2,8 @@
 
 import json
 import hashlib
+from random import randrange
+from uuid import uuid4
 
 from . import storage, sync
 from .identity import normalize
@@ -275,6 +277,110 @@ def describe(database, draft_id, revision, text):
         return revision + 1
 
 
+# A new picture beside the current one. It is kept in the field meta, and the card changes only when the learner chooses it.
+
+def shown_picture(draft):
+    return next((asset for asset in draft["assets"] if asset["slot"] == "image" and not asset["stale"]), None)
+
+
+def redescribed(meta):
+    """Whether an assistant was asked for a better description of a picture that the card already has."""
+    return bool(meta.get("describe", {}).get("redo"))
+
+
+def set_trial(db, draft_id, trial):
+    meta = get(db, draft_id)["field_meta"]
+    picture = {name: value for name, value in meta.get("image", {}).items() if name != "trial"}
+    if redescribed(meta):
+        del meta["describe"]  # The learner decided, or the new description is here.
+    meta["image"] = {**picture, "trial": trial} if trial else picture
+    db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(meta), draft_id))
+
+
+def new_trial(prompt, source=None):
+    """With a source, the description is new too and is saved together with the picture."""
+    return {"id": str(uuid4()), "prompt": prompt, "seed": randrange(2**32), **({"prompt_source": source} if source else {})}
+
+
+def try_picture(database, draft_id, text=None):
+    """Draw another picture, from the same description or from the learner's text. Empty text means the imported one."""
+    with storage.connection(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        draft = get(db, draft_id)
+        if draft["state"] not in ("draft", "approved", "exported"):
+            raise ValueError("This card was removed.")
+        picture = draft["field_meta"].get("image", {})
+        last = picture.get("trial", {})
+        if text is None:
+            trial = new_trial(last.get("prompt") or picture.get("prompt") or draft["fields"]["term"], last.get("prompt_source"))
+        else:
+            text = text.strip()
+            if len(text) > MAX_PROMPT:
+                raise ValueError(f"Use a picture description of up to {MAX_PROMPT} characters.")
+            source = "manual" if text else "external"
+            text = text or picture.get("imported_prompt") or picture.get("prompt", "")
+            if last and text == last.get("prompt"):
+                return
+            trial = new_trial(text, source) if text and text != picture.get("prompt") else None
+        set_trial(db, draft_id, trial)
+
+
+def waiting_trials(database):
+    with storage.connection(database) as db:
+        return [get(db, row["id"]) for row in db.execute(
+            """SELECT id FROM draft WHERE state IN ('draft','approved','exported')
+               AND json_extract(field_meta_json,'$.image.trial.prompt') IS NOT NULL
+               AND json_extract(field_meta_json,'$.image.trial.digest') IS NULL
+               AND json_extract(field_meta_json,'$.image.trial.error') IS NULL ORDER BY updated_at,id""").fetchall()]
+
+
+def finish_trial(database, draft_id, identifier, result):
+    """Add the drawn picture or the error, unless the learner went on to something else meanwhile."""
+    with storage.connection(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        meta = get(db, draft_id)["field_meta"]
+        trial = meta.get("image", {}).get("trial", {})
+        if trial.get("id") == identifier:
+            trial.update(result)
+            db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(meta), draft_id))
+
+
+def use_trial(database, draft_id, revision):
+    """Put the new picture on the card, together with its description."""
+    from .media import attach_asset
+    with storage.connection(database) as db:
+        draft = get(db, draft_id)
+    if draft["state"] == "exported":
+        raise ValueError("This card is in Anki. Save the picture and put it on the note there.")
+    trial = draft["field_meta"].get("image", {}).get("trial", {})
+    if not trial.get("digest"):
+        raise ValueError("There is no new picture to use.")
+    revision = attach_asset(database, draft_id, revision, "image", trial["digest"],
+                            {"source": "generated", "recipe_key": trial["recipe_key"]}, trial["recipe_key"])
+    with storage.connection(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        meta = get(db, draft_id)["field_meta"]
+        picture = meta.get("image", {})
+        if picture.get("trial", {}).get("id") != trial["id"]:
+            return revision
+        del picture["trial"]
+        picture.pop("manual_lock", None)
+        if trial.get("prompt_source"):
+            picture.update(prompt=trial["prompt"], prompt_source=trial["prompt_source"])
+            if trial["prompt_source"] == "external":
+                picture["imported_prompt"] = trial["prompt"]
+        if redescribed(meta):
+            del meta["describe"]
+        db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(dict(meta, image=picture)), draft_id))
+    return revision
+
+
+def drop_trial(database, draft_id):
+    with storage.connection(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        set_trial(db, draft_id, None)
+
+
 def approval_error(db, draft):
     if draft["ignored_at"]:
         return "Restore ignored vocabulary before approving."
@@ -318,7 +424,12 @@ def approval_error(db, draft):
                               (SELECT id FROM term WHERE id=? OR merged_into=?) AND state='decided'""",
                               (draft["term_id"], draft["term_id"])):
             acknowledged.update(json.loads(row["decision_json"]).get("acknowledged_matches", []))
-        if set(related_ids(db, draft["term_id"])) - acknowledged:
+        unasked = set(related_ids(db, draft["term_id"])) - acknowledged
+        if unasked and db.execute("""SELECT 1 FROM draft WHERE state='exported' AND term_id IN
+                                     (SELECT id FROM term WHERE id=? OR merged_into=?)""", (draft["term_id"], draft["term_id"])).fetchone():
+            # The learner already wanted this card beside the words known here. Only foreign notes of this profile are news.
+            unasked = {other for other in unasked if sync.matching_observations(db, other) and not sync.receipts(db, other)}
+        if unasked:
             return "Review newly related vocabulary before approving."
     return None
 

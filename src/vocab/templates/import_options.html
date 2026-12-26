@@ -2,7 +2,7 @@
 <input id="language" name="language" value="{{ language or 'en' }}" required maxlength="20">
 <label for="mode">Format</label>
 <select id="mode" name="mode">
-  {% for value,label in [('lines','One word or phrase per line'),('comma','Comma-separated list'),('semicolon','Semicolon-separated list'),('tab','Tab-separated list'),('csv','CSV table'),('tsv','TSV table'),('ai','Answer from ChatGPT or Claude (JSON)'),('anki','Anki export (words I already have)')] %}
+  {% for value,label in [('lines','One word or phrase per line'),('comma','Comma-separated list'),('semicolon','Semicolon-separated list'),('tab','Tab-separated list'),('csv','CSV table'),('tsv','TSV table'),('ai','Answer from an AI chat (JSON)'),('anki','Anki export (words I already have)')] %}
   <option value="{{ value }}"{% if form_options is defined and form_options.get('mode') == value %} selected{% endif %}>{{ label }}</option>
   {% endfor %}
 </select>

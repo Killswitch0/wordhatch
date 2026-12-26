@@ -183,8 +183,7 @@ def generate_audio(database, draft_id, revision, recipe, provider, slot="audio")
     return generate_cached(database, draft_id, revision, recipe, provider, slot, "wav", store_audio)
 
 
-def generate_image(database, draft_id, revision, recipe, provider):
-    """Optional image provider boundary. A new seed produces a new recipe."""
+def check_image_recipe(recipe):
     required = {"prompt", "provider", "model_revision", "width", "height", "seed"}
     if (not required <= recipe.keys() or not isinstance(recipe.get("prompt"), str)
             or not 0 < len(recipe["prompt"]) <= 2200 or not recipe.get("provider")
@@ -192,6 +191,11 @@ def generate_image(database, draft_id, revision, recipe, provider):
             or type(recipe.get("height")) is not int or not 0 < recipe["width"] <= 1024
             or not 0 < recipe["height"] <= 1024 or type(recipe.get("seed")) is not int):
         raise ValueError("Incomplete or invalid image recipe.")
+
+
+def generate_image(database, draft_id, revision, recipe, provider):
+    """Optional image provider boundary. A new seed produces a new recipe."""
+    check_image_recipe(recipe)
     with storage.connection(database) as db:
         from .drafts import get
         draft = get(db, draft_id)
@@ -200,7 +204,20 @@ def generate_image(database, draft_id, revision, recipe, provider):
     return generate_cached(database, draft_id, revision, recipe, provider, "image", "png", store_image)
 
 
+def draw_image(database, recipe, provider):
+    """Make a picture without putting it on a card. Returns (digest, recipe key)."""
+    check_image_recipe(recipe)
+    return make_cached(database, recipe, provider, "image", "png", store_image)
+
+
 def generate_cached(database, draft_id, revision, recipe, provider, slot, format_name, store):
+    digest, recipe_key = make_cached(database, recipe, provider, slot, format_name, store)
+    attach_asset(database, draft_id, revision, slot, digest,
+                 {"source": "generated", "recipe_key": recipe_key}, recipe_key)
+    return digest
+
+
+def make_cached(database, recipe, provider, slot, format_name, store):
     recipe_json = storage.encode(dict(recipe, format=format_name))
     recipe_key = hashlib.sha256(recipe_json.encode("utf-8")).hexdigest()
     with storage.connection(database) as db:
@@ -223,9 +240,7 @@ def generate_cached(database, draft_id, revision, recipe, provider, slot, format
                        (recipe_key, digest, recipe_json))
     else:
         digest = asset["digest"]
-    attach_asset(database, draft_id, revision, slot, digest,
-                 {"source": "generated", "recipe_key": recipe_key}, recipe_key)
-    return digest
+    return digest, recipe_key
 
 
 def unused_assets(db, *, include_cache=False):
@@ -234,6 +249,7 @@ def unused_assets(db, *, include_cache=False):
         """SELECT a.*, (SELECT count(*) FROM asset_recipe r WHERE r.digest=a.digest) AS recipe_count
            FROM asset a WHERE a.created_at < ?
            AND NOT EXISTS (SELECT 1 FROM draft_asset d WHERE d.digest=a.digest)
+           AND NOT EXISTS (SELECT 1 FROM draft d WHERE json_extract(d.field_meta_json,'$.image.trial.digest')=a.digest)
            AND NOT EXISTS (SELECT 1 FROM asset_recipe r WHERE r.digest=a.digest AND
                            (?=0 OR EXISTS (SELECT 1 FROM draft_asset d WHERE d.recipe_key=r.recipe_key)))
            AND NOT EXISTS (SELECT 1 FROM delivery e, json_each(e.snapshot_json,'$.media') m

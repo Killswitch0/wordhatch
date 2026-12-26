@@ -5,12 +5,12 @@ The daily launcher (`./vocab`) connects Claude Code or Codex for text and enable
 ## Text and glossary
 
 - Import licensed, UTF-8 TSV glossary entries with `term`, `answer` and optional `example` columns. Unique matches fill blank unlocked answers. Review competing senses individually.
-- Claude Code or Codex supplies meanings, examples and picture descriptions ([below](#exchange-with-claude-code-or-codex)). The optional alternative is a local model in Docker Model Runner. `./vocab setup offline` installs Qwen3.5 9B (`hf.co/unsloth/Qwen3.5-9B-GGUF:UD-Q4_K_XL`, about 7 GB). Among local models the app prefers it and otherwise uses any installed text model. English definitions have been useful in tests. Translations can be inaccurate.
+- Claude Code or Codex supplies meanings, examples and picture descriptions ([below](#exchange-with-the-ai-provider)). The optional alternative is a local model in Docker Model Runner. `./vocab setup offline` installs Qwen3.5 9B (`hf.co/unsloth/Qwen3.5-9B-GGUF:UD-Q4_K_XL`, about 7 GB). Among local models the app prefers it and otherwise uses any installed text model. English definitions have been useful in tests. Translations can be inaccurate.
 - To select a specific installed model in a manual Compose run, set `VOCAB_DMR_MODEL` and `VOCAB_DMR_REVISION`. Requests use the local Model Runner HTTP endpoint and pass only the requested field, term, purpose, language and selected context. Validate JSON and retain provenance.
 
-## Cards from ChatGPT or Claude
+## Cards from an AI chat or provider
 
-The learner copies a request and pastes the answer, or Claude Code or Codex does both ([below](#exchange-with-claude-code-or-codex)). [ai-prompt.md](../src/vocab/ai-prompt.md) is the only copy of the master prompt, and the app adds the words to it. The answer is a paste in mode `ai`: a JSON array of objects.
+The learner copies a request and pastes the answer, or Claude Code or Codex does both ([below](#exchange-with-the-ai-provider)). [ai-prompt.md](../src/vocab/ai-prompt.md) is the only copy of the master prompt, and the app adds the words to it. The answer is a paste in mode `ai`: a JSON array of objects.
 
 | Field | Rule |
 |---|---|
@@ -26,14 +26,28 @@ The learner copies a request and pastes the answer, or Claude Code or Codex does
 - **Check page.** The import is run and rolled back, so the page shows exactly what will happen. It is skipped when there is nothing to decide.
 - **Description order.** Manual, imported, local. The local model never changes the first two, and a changed meaning does not redraw them.
 
-### Exchange with Claude Code or Codex
+### Another picture for a card
+
+A card with a picture keeps it until the learner chooses. The new one waits in `field_meta.image.trial` with its description, seed and, once drawn, digest and recipe key.
+
+| Request | Rule |
+|---|---|
+| `POST /cards/<id>/picture/new` | Same description, new seed. |
+| `POST /cards/<id>/picture` | A changed description. Without a current picture it is saved on the card and drawn directly, as before. |
+| `POST /cards/<id>/picture/improve` | Marks the card with `describe.redo`. The request then carries `rejected_image_prompt` and `problem`. Only the new description is used. Finished cards are not held back if no answer comes. |
+| `POST /cards/<id>/picture/use` | Puts the new picture and its description on the card, which then needs approval again. Refused for a card in Anki. |
+| `POST /cards/<id>/picture/drop` | Removes the new picture and a waiting request. A late answer changes nothing. |
+
+New pictures are drawn before the regular queue. A failed one keeps its reason and is not repeated. An own picture ends the choice. Media cleanup leaves waiting pictures alone.
+
+### Exchange with the AI provider
 
 `./vocab` starts a loop on the host if `claude` or `codex` is installed and signed in, which it checks with their own status commands. Before the page opens it tells the app what it found (`POST /describe/assistants`). The loop asks the app for work every five seconds, pipes the request into `claude -p` or `codex exec` and posts the answer back. Both start in an empty folder, without API keys and without the learner's settings. Claude Code runs with no tools. Codex has no such switch, so its tools are turned off one by one and its sandbox is read-only. Because its settings file is ignored, Codex uses its default model.
 
 | Step | Rule |
 |---|---|
 | Mark | A new card of a paste with the option `describe` gets `describe` in `field_meta_json`, in the same transaction that creates it. The local AI leaves marked cards alone. Duplicates are never marked. |
-| Request | `POST /describe/next` names the connected assistants in a header. The first request makes one list of all marked cards of one language, once no paste is being sorted. Each request returns up to ten cards of this list, a new number and the assistant to use, or 204. The loop has three writers, named in a header, and each gets different cards. A writer that asks again, or is silent for 20 minutes, loses its earlier request. The assistant is the one chosen or used last, at first the connected one. If it is missing, its cards wait. The list, open requests and finished cards are saved in the setting `describe`. |
+| Request | `POST /describe/next` names the connected assistants in a header. The first request makes one list of all marked cards of one language, once no paste is being sorted. Each request returns up to ten cards of this list, a new number and the assistant to use, or 204. The loop has three writers, named in a header, and each gets different cards. A writer that asks again, or is silent for 20 minutes, loses its earlier request. The assistant is the one chosen or used last, at first the only connected one. If several are connected and none was chosen, cards wait and the page asks ([D31](decisions.md)). If it is missing, its cards wait. The list, open requests and finished cards are saved in the setting `describe`. |
 | Answer | `POST /describe/<number>/answer` saves the raw text as a paste in mode `ai` before reading it, and notes which cards it describes. Nothing is imported yet. An older or unknown number changes nothing. |
 | One file | When no card of the list is missing, the app joins the answers into one JSON array in the order of the list, each card once. It saves and imports this file with the rules above, then deletes the partial answers. Every question gets its safe default, so the learner's own work stays. |
 | Left over | A card without a usable answer is asked for again, three times in all. Then it needs attention, and the rest of the list is imported without it. |

@@ -15,7 +15,7 @@ from flask import Flask, Response, abort, redirect, render_template, request, ur
 from waitress import serve
 
 from . import (assistant, describer, storage, registry, sync, drafts, exports, decks, glossary, media, tts, suggestions,
-               illustration, library, overview, preview, profiles, confirmation, automatic)
+               illustration, library, overview, preview, profiles, confirmation, automatic, reuse)
 from .autopilot import Autopilot, Sender
 from .anki import AnkiReadError, AnkiDeliveryClient, post_local
 from .identity import normalize
@@ -24,7 +24,7 @@ from .parsing import CONTEXT_FIELDS, is_answer, options_for, parse_batch
 ORIGIN = "http://127.0.0.1:8787"
 MAX_TEXT_BYTES = 512 * 1024
 FROM_TERMINAL = ("cli_capture", "describe_next", "describe_assistants", "describe_answer", "describe_failed")
-WRITING_SECONDS = 1200  # The loop in ./vocab is silent for up to 15 minutes while Claude or Codex writes.
+WRITING_SECONDS = 1200  # The loop in ./vocab is silent for up to 15 minutes while the AI provider writes.
 
 
 def create_app(database: Path, worker=None, anki_reader=None, export_runner=None, audio_runner=None,
@@ -207,14 +207,41 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
 
     @app.post("/cards/<int:draft_id>/picture")
     def card_picture(draft_id):
-        """Save the picture description. A changed one is drawn right away."""
+        """Draw a changed description right away. A picture that is there stays until the learner chooses the new one."""
+        revision, text = request.form.get("revision", type=int), request.form.get("prompt", "")
         try:
-            revision = drafts.describe(database, draft_id, request.form.get("revision", type=int),
-                                       request.form.get("prompt", ""))
+            with storage.connection(database) as db:
+                draft = drafts.get(db, draft_id)
+            if drafts.shown_picture(draft) or draft["state"] == "exported":
+                drafts.try_picture(database, draft_id, text)
+            else:
+                revision = drafts.describe(database, draft_id, revision, text)
         except ValueError as exc:
             return {"error": str(exc)}, 409
         if autopilot:
             autopilot.forget_failures({draft_id})
+            autopilot.wake()
+        return {"revision": revision}
+
+    @app.post("/cards/<int:draft_id>/picture/<any(new,use,drop,improve):action>")
+    def card_picture_choice(draft_id, action):
+        revision = request.form.get("revision", type=int)
+        try:
+            if action == "use":
+                revision = drafts.use_trial(database, draft_id, revision)
+            elif action == "drop":
+                drafts.drop_trial(database, draft_id)
+            elif action == "improve":
+                if not describer.status(database, connected())["ready"]:
+                    raise ValueError("Your AI provider is not chosen or not connected. Look in Settings, or run ./vocab in a terminal.")
+                describer.improve(database, draft_id, request.form.get("problem", ""))
+            elif not (autopilot and autopilot.images and autopilot.images.available()):
+                raise ValueError("The picture engine is not running.")
+            else:
+                drafts.try_picture(database, draft_id)
+        except ValueError as exc:
+            return {"error": str(exc)}, 409
+        if autopilot:
             autopilot.wake()
         return {"revision": revision}
 
@@ -401,23 +428,46 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         with storage.connection(database) as db:
             return {"state": watch.state(sync.get_binding(db)) if watch else "off", "open": watch.open if watch else None}
 
+    def deck_list(error=None, status=200):
+        with storage.connection(database) as db:
+            anki = overview.anki_status(db, anki_reader, watch)
+            checked = bool(anki.get("binding")) and drafts.catalog(db)["finished_at"]
+        known = anki["state"] not in ("off", "setup") and anki["profile"] != "other"
+        return render_template("decks.html", csrf=csrf_token, error=error, anki=anki, decks=reuse.decks(database),
+                               checking=known and not checked and anki["state"] != "failed",
+                               usable=bool(known and checked and sender and anki_reader.allow_writes)), status
+
+    @app.get("/decks")
+    def decks_page():
+        return deck_list()
+
     def confirm_page(plan, error=None, status=200):
         return render_template("send.html", csrf=csrf_token, plan=plan, error=error, chosen=request.form), status
 
     def confirmed_send(final):
         if not sender or not anki_reader.allow_writes:
             return page(error="Anki is connected read-only, so cards can't be added yet.", status=503)
+        again = request.form.get("scope") == "deck"
         try:
             if sender.active():
                 raise ValueError("Cards are already being added.")
             every = request.form.get("scope") == "ready" and autopilot
             unticked = set(request.form.get("without", "").split(","))
-            selections = ([item for item in autopilot.ready() if str(item[0]) not in unticked] if every
-                          else selected_drafts())
-            if not selections:
-                raise ValueError("Tick at least one ready card.")
-            follow_profile()
-            plan = confirmation.build(database, anki_reader, selections)
+            if again:
+                follow_profile()  # What is missing depends on the profile.
+                deck = reuse.deck(database, request.form.get("source"), request.form.get("deck"))
+                with storage.connection(database) as db:
+                    selections = [(draft_id, drafts.get(db, draft_id)["revision"]) for draft_id in deck["missing"]]
+                if not selections:
+                    raise ValueError("The profile that is open now needs no card of this deck.")
+                plan = confirmation.build(database, anki_reader, selections, deck=deck)
+            else:
+                selections = ([item for item in autopilot.ready() if str(item[0]) not in unticked] if every
+                              else selected_drafts())
+                if not selections:
+                    raise ValueError("Tick at least one ready card.")
+                follow_profile()
+                plan = confirmation.build(database, anki_reader, selections)
             if not final:
                 return confirm_page(plan)
             if plan["fingerprint"] != request.form.get("plan"):
@@ -427,9 +477,17 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
                 destination = confirmation.choose(plan, request.form)
             except ValueError as exc:
                 return confirm_page(plan, str(exc), 409)
-            sender.start([(card["id"], card["revision"]) for card in plan["cards"]], destination)
+            cards = [(card["id"], card["revision"]) for card in plan["cards"]]
+            if again:
+                cards = reuse.copy(database, [draft_id for draft_id, _ in cards])
+            try:
+                sender.start(cards, destination)
+            except ValueError:
+                reuse.tidy(database, [draft_id for draft_id, _ in cards])
+                raise
         except (ValueError, AnkiReadError) as exc:
-            return page(error=overview.plain(str(exc)), status=409)
+            error = overview.plain(str(exc))
+            return deck_list(error, 409) if again else page(error=error, status=409)
         return redirect(url_for("index"), code=303)
 
     def batch_plan(batch_id):
@@ -544,7 +602,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
             registry.set_study_language(database, request.form.get("language", ""))
             registry.set_policy(database, request.form.get("policy"))
             with storage.connection(database) as db:
-                current = describer.writer(db, connected())
+                current = describer.writer(db, connected()) or ""
             if request.form.get("writer", current) != current:
                 describer.set_writer(database, request.form["writer"])
         except ValueError as exc:
@@ -598,7 +656,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         if options["mode"] in ("lines", "ai"):
             decoded = raw_bytes.decode("utf-8", errors="replace")
             if assistant.is_request(decoded):
-                return page(error="This is the request, not the answer. Paste it into ChatGPT or Claude, then paste the "
+                return page(error="This is the request, not the answer. Paste it into an AI chat, then paste the "
                                   "answer here.", status=400, language=language)
             if is_answer(decoded):
                 options = {"language": options["language"], "mode": "ai"}
@@ -671,7 +729,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         return batch
 
     def start_batch(batch_id, automate, answer=None):
-        """Process a confirmed paste. For an answer from ChatGPT or Claude, new descriptions restart failed pictures."""
+        """Process a confirmed paste. For an answer from an AI chat or provider, new descriptions restart failed pictures."""
         if answer:
             assistant.choose(database, batch_id, answer.get("choices", {}))
         try:
@@ -826,7 +884,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
             word = library.one(database, term_id, **in_progress())
         except ValueError:
             abort(404)
-        return render_template("library_word.html", word=word, can_record=word["open"] and can_record(word["card"], autopilot.options() if autopilot else None),
+        return render_template("library_word.html", word=word, describe=describer.status(database, connected()), can_record=word["open"] and can_record(word["card"], autopilot.options() if autopilot else None),
                                can_draw=bool(autopilot and autopilot.images and autopilot.images.available()),
                                can_write=can_write())
 
@@ -1262,6 +1320,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         try:
             if request.form.get("action") == "remove":
                 media.remove_asset(database, draft_id, revision, "image")
+                drafts.drop_trial(database, draft_id)
                 overview.lock_media(database, draft_id, "image")
             else:
                 upload = request.files.get("image")
@@ -1269,6 +1328,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
                     raise ValueError("Choose a local PNG image.")
                 digest = media.store_image(database, upload.stream.read(media.MAX_AUDIO_BYTES + 1))
                 media.attach_asset(database, draft_id, revision, "image", digest, {"source": "manual"})
+                drafts.drop_trial(database, draft_id)
         except (ValueError, OSError) as exc:
             if wants_json():
                 return {"error": str(exc)}, 409
@@ -1664,6 +1724,7 @@ def main():
         storage.initialize(database)
         sync.recover_interrupted(database)
         exports.recover_interrupted(database)
+        reuse.tidy(database)
         worker = registry.CaptureWorker(database)
         # These explicit, non-secret settings are supplied to the application
         # by the operator. The default installation never opens Anki.

@@ -296,7 +296,7 @@ async function describe(card) {
   if (!(await save(card))) return;
   const {revision} = await post(`/cards/${card.dataset.id}/picture`, {revision: card.dataset.revision, prompt: text});
   card.dataset.revision = revision;
-  card.querySelector("[data-part='picture']").dataset.prompt = text;
+  if (text) card.querySelector("[data-part='picture']").dataset.prompt = text;
   board().dataset.busy = "yes";
 }
 
@@ -332,7 +332,8 @@ function showReview() {
     prompt.value = picture.dataset.prompt;
   }
   document.getElementById("review-prompt-source").textContent = !picture.dataset.prompt ? "" :
-    {external: "from ChatGPT or Claude", manual: "written by you"}[picture.dataset.promptSource] || "written by the local AI";
+    {external: "from external AI", manual: "written by you"}[picture.dataset.promptSource] || "written by the local AI";
+  showTrial(picture);
   const note = card.querySelector("[data-part='note']");
   const error = card.querySelector("[data-error]");
   document.getElementById("review-note").textContent = error.hidden ? note.textContent.trim() : error.textContent;
@@ -348,7 +349,25 @@ function showReview() {
   }
 }
 
+// A new picture waits beside the old one until the learner chooses.
+function showTrial(picture) {
+  const {trial, new: digest, trialError} = picture.dataset;
+  const old = picture.querySelector(".thumb");
+  document.getElementById("trial").hidden = !trial;
+  if (!trial) return;
+  document.getElementById("trial-note").textContent = {asking: "Waiting for a better description…", drawing: "Drawing a new picture…",
+    failed: `No new picture. ${trialError}`}[trial] || "Which picture shows the meaning?";
+  document.getElementById("trial-pictures").hidden = trial !== "ready";
+  document.getElementById("trial-old").parentElement.hidden = !old;
+  if (old) document.getElementById("trial-old").src = old.src;
+  if (digest) document.getElementById("trial-new").src = `/media/${digest}`;
+  dialog.querySelector("[data-trial-action='use']").hidden = trial !== "ready";
+  dialog.querySelector("[data-trial-action='drop']").textContent = {ready: "Keep the old one", failed: "OK"}[trial] || "Cancel";
+}
+
 function openReview(card) {
+  const problem = document.getElementById("review-problem");
+  if (problem && reviewed !== card.id) problem.value = "";
   reviewed = card.id;
   shown = "";
   if (!dialog.open) dialog.showModal();
@@ -459,6 +478,15 @@ if (dialog) {
     else if (button.id === "own-picture") document.getElementById("picture-file").click();
     else if (button.id === "no-picture") {
       attempt((card) => post(`/drafts/${card.dataset.id}/image`, {action: "remove", revision: card.dataset.revision}));
+    } else if (button.dataset.trialAction) {
+      attempt(async (card) => {
+        const problem = document.getElementById("review-problem");
+        const {revision} = await post(`/cards/${card.dataset.id}/picture/${button.dataset.trialAction}`,
+          {revision: card.dataset.revision, problem: problem?.value || ""});
+        card.dataset.revision = revision;
+        if (problem) problem.value = "";
+        board().dataset.busy = "yes";
+      });
     } else if (button.dataset.again) {
       attempt(async (card) => {
         const part = button.dataset.again;
@@ -509,7 +537,7 @@ if (text && split) {
     ask.hidden = answer || !text.value.trim();
     if (answer) {
       const note = document.getElementById("ai-note");
-      note.textContent = "This is an answer from ChatGPT or Claude. Press Add words to import it.";
+      note.textContent = "This is an answer from an AI chat. Press Add words to import it.";
       note.hidden = false;
     }
     const count = answer ? 0 : parts().length;
