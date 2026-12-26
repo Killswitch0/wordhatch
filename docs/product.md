@@ -33,7 +33,7 @@ This replaced the separate inbox, preparation and export screens on 23 December 
 
 **Automatic.** After a paste the app checks Anki if the last check is older than ten minutes, fills blank meanings from a unique glossary match, Claude Code, Codex or the optional local model, generates an example and IPA, records word/meaning/example audio and makes a picture when appropriate. It works on the newest 500 open cards and shows the newest 100. It never replaces typed text and repeats a failed step only on request or for an automatic export. With **Get meanings and picture descriptions from** ticked, new cards wait for Claude Code or Codex first ([D24](decisions.md)). It never sends anything to Anki without a confirmation. Settings can turn audio, AI and pictures off.
 
-**Another picture.** A new picture for a card that has one is shown beside it and replaces it only by choice, in Review and in the Library ([D30](decisions.md)).
+**New version of a card.** **New picture** keeps the idea, text and audio. **New picture and example**, or a changed description, also brings an example that fits. The meaning changes only if it must. Picture, description, text and audio are checked together beside the old card, can be edited, and are saved with one **Accept & Save**, in Review and in the Library. For a card in Anki a second page shows the changes on the note and asks ([D33](decisions.md)).
 
 **Decks.** Lists every deck that got cards from here, with the number of cards the open profile does not have yet. One button leads to the usual confirmation page with the profile, the old deck name and the duplicates left out ([D32](decisions.md)).
 

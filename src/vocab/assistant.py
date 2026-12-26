@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 
 from . import drafts, registry, storage
+from .drafts import same
 from .identity import case_collision, normalize
 from .parsing import parse_batch
 
@@ -16,7 +17,11 @@ PROMPT = Path(__file__).with_name("ai-prompt.md").read_text(encoding="utf-8")
 REQUEST = "ai_request"  # The words of the last request, to notice what an answer forgot or added.
 CHOICES = {"skip": "Leave it out", "use": "Use it on this card", "separate": "Make a separate card", "add": "Add it"}
 REDO = """
-Some items have a `rejected_image_prompt`. The picture drawn from it did not show the meaning, and `problem` may say what was wrong. Find out why the image model could misread it. Then write a clearly different `image_prompt`, often with another subject or view on which the meaning is easier to see. Do not copy these two fields into your answer.
+Some items already have a card and need a new version of it. Only for these items, the following replaces the rule to copy my example. The example and the picture must show the same thing or scene, because I remember them together.
+
+- With a `rejected_image_prompt`: the picture drawn from it did not show the meaning well. `problem` may say what was wrong, or what the new picture should show. Find out why the image model could misread the old description. Then write a clearly different `image_prompt`, often with another subject or view on which the meaning is easier to see. Write a new `example` about exactly what the new picture shows.
+- With an `image_prompt`: I chose this picture myself. Copy the `image_prompt` unchanged. If my example already fits this picture, copy the example unchanged too. Otherwise write a new `example` about exactly what the picture shows.
+- Keep my word in the same sense in both cases. Copy the meaning unchanged, unless it contradicts the new picture. Do not copy `rejected_image_prompt` or `problem` into your answer.
 """
 HINT = re.compile(r"\s*[(\[\t:;=–—]|\s+-\s")
 LABEL = 120
@@ -36,8 +41,12 @@ def entry(card):
     word = {"word": fields["term"], "key": key(fields["term"], card["language"]), "card": card["id"]}
     if drafts.redescribed(card["field_meta"]):
         mark = card["field_meta"]["describe"]
-        details.update(rejected_image_prompt=mark["old"], problem=mark["problem"])
-        word["redo"] = True
+        if "fit" in mark:
+            details.update(drafts.trial_of(card).get("text", {}), image_prompt=mark["fit"])
+            details["meaning"] = details.pop("answer", details["meaning"])
+        else:
+            details.update(rejected_image_prompt=mark["old"], problem=mark["problem"])
+        word["redo"] = mark.get("id", True)
     return (json.dumps({name: value for name, value in details.items() if value}, ensure_ascii=False),
             word)
 
@@ -76,12 +85,19 @@ def is_request(text):
     return PROMPT.splitlines()[0] in text
 
 
+def expected(card, word):
+    """Whether the card still waits for the answer to this very question."""
+    if not word.get("redo"):
+        return True
+    return drafts.redescribed(card["field_meta"]) and card["field_meta"]["describe"].get("id", True) == word["redo"]
+
+
 def asked(db, batch):
     """Words of the last request that no other answer has brought back yet. An answer from describer.py knows its own."""
     own = json.loads(batch["options_json"]).get("asked")
     if own is not None:
         cards = [(word, drafts.get(db, word["card"])) for word in own]
-        return [word for word, card in cards if (drafts.redescribed(card["field_meta"]) if word.get("redo")
+        return [word for word, card in cards if (expected(card, word) if word.get("redo")
                                                  else card["state"] in ("draft", "approved"))]
     row = db.execute("SELECT value_json FROM settings WHERE key=?", (REQUEST,)).fetchone()
     return [word for word in (json.loads(row[0]) if row else []) if word.get("batch") in (None, batch["id"])]
@@ -125,11 +141,6 @@ def received(db, batch):
 
 
 # The answer
-
-def same(first, second):
-    """The same text, apart from capitals, spaces and punctuation."""
-    return re.findall(r"\w+", first.casefold()) == re.findall(r"\w+", second.casefold())
-
 
 def open_cards(db, term_id):
     return [drafts.get(db, row["id"]) for row in db.execute(
@@ -216,9 +227,16 @@ def place(db, batch, locator, identity, term, details):
                           AND term_id IN (SELECT id FROM term WHERE id=? OR merged_into=?)""",
                        (details.get("card"), term["id"], term["id"])).fetchone()
     if again and "image_prompt" in details:
-        text = details["image_prompt"]
-        drafts.set_trial(db, again["id"], drafts.new_trial(text, "external") if text else {
-            "id": "", "error": "The answer says that no picture can show this meaning."})
+        card, text = drafts.get(db, again["id"]), details["image_prompt"]
+        written = {"answer": details["meaning"], "example": details.get("example")}
+        source = {"source": "external", "batch": batch["id"]}
+        if "fit" in card["field_meta"]["describe"]:
+            trial = drafts.adapt(card, drafts.trial_of(card), written, source)
+        elif text:
+            trial = drafts.adapt(card, drafts.new_trial(text, "external"), written, source)
+        else:
+            trial = {"id": "", "error": "The answer says that no picture can show this meaning."}
+        drafts.set_trial(db, card["id"], trial)
         return registry.decision("duplicate", "A new picture description for your card.", [term["id"]], "describe",
                                  draft_id=again["id"], policy=registry.policy(db))
     cards = open_cards(db, term["id"])

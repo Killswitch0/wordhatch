@@ -382,7 +382,7 @@ class AnkiReadClient:
 
 
 class AnkiDeliveryClient(AnkiReadClient):
-    """Explicitly gated note validation and one-note creation.
+    """Explicitly gated note validation, creation and confirmed changes to notes that the app made.
 
     The app never constructs a write-enabled live client until runtime proof.
     Synthetic tests inject the transport and opt in.
@@ -398,7 +398,7 @@ class AnkiDeliveryClient(AnkiReadClient):
         if self.allow_media:
             methods |= {"media.get", "operations.get"}
         if self.allow_writes:
-            methods |= {"notes.createMany", "decks.create"}
+            methods |= {"notes.createMany", "decks.create", "notes.update"}
             if self.allow_media:
                 methods |= {"media.store"}
         return methods
@@ -521,6 +521,28 @@ class AnkiDeliveryClient(AnkiReadClient):
             require(bool(cards), "Created note has no confirmed card IDs.")
             created.append((entity_id(result.get("noteId")), cards))
         return created
+
+    def read_note(self, profile, session, note_id):
+        """One note as it is now, or None if it was deleted."""
+        self.check_scope(profile, session, "notes.getMany")
+        note, = self._items(self._call("notes.getMany", ids=[note_id], session=session), 1)
+        if isinstance(note, AnkiRPCError):
+            if note.code == 1001:
+                return None
+            raise note
+        require(isinstance(note, dict) and note.get("id") == note_id and isinstance(note.get("noteType"), dict)
+                and isinstance(note.get("fields"), dict) and all(isinstance(value, str) for value in note["fields"].values())
+                and isinstance(note.get("tags"), list), "Invalid note details.")
+        return note
+
+    def update_note(self, profile, session, note_id, fields):
+        """Replace the text of the named fields. Cards, reviews, tags and all other fields are not part of the request."""
+        require(self.allow_writes, "Live note changes are disabled.")
+        try:
+            self.check_scope(profile, session, "notes.update")
+        except AnkiReadError as exc:
+            raise AnkiPreDispatchError("Collection scope failed before the note was changed.") from exc
+        self._call("notes.update", id=note_id, patch={"fields": fields}, session=session)
 
     def create_deck(self, profile, session, name):
         require(self.allow_writes, "Live deck creation is disabled.")

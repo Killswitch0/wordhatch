@@ -28,17 +28,18 @@ The learner copies a request and pastes the answer, or Claude Code or Codex does
 
 ### Another picture for a card
 
-A card with a picture keeps it until the learner chooses. The new one waits in `field_meta.image.trial` with its description, seed and, once drawn, digest and recipe key.
+A card with a picture keeps everything until the learner accepts a new version. It waits in `field_meta.image.trial`: description, seed, picture, changed text and new recordings.
 
 | Request | Rule |
 |---|---|
-| `POST /cards/<id>/picture/new` | Same description, new seed. |
-| `POST /cards/<id>/picture` | A changed description. Without a current picture it is saved on the card and drawn directly, as before. |
-| `POST /cards/<id>/picture/improve` | Marks the card with `describe.redo`. The request then carries `rejected_image_prompt` and `problem`. Only the new description is used. Finished cards are not held back if no answer comes. |
-| `POST /cards/<id>/picture/use` | Puts the new picture and its description on the card, which then needs approval again. Refused for a card in Anki. |
-| `POST /cards/<id>/picture/drop` | Removes the new picture and a waiting request. A late answer changes nothing. |
+| `POST /cards/<id>/picture/new` | Same description, new seed. Text and audio stay. |
+| `POST /cards/<id>/picture` | A changed description. It is drawn at once, and the writer of new cards then fits the text to it. If nobody is there, the page asks the learner to check the example. Without a current picture the description is saved on the card and drawn directly, as before. |
+| `POST /cards/<id>/picture/improve` | Marks the card with `describe.redo`. The request carries `rejected_image_prompt` and `problem`. The answer brings another scene, an example for it, and the meaning, changed only if it must be. |
+| `POST /cards/<id>/picture/text` | The learner's own meaning or example for the new version. It is never replaced by an answer. |
+| `POST /cards/<id>/picture/use` | Saves the version that was on the page, all at once. Refused if it changed since. The card then needs approval again. A card in Anki goes through [its own page](anki.md#new-version-of-a-card-in-anki). |
+| `POST /cards/<id>/picture/drop` | Removes the new version and a waiting request. A late answer changes nothing. |
 
-New pictures are drawn before the regular queue. A failed one keeps its reason and is not repeated. An own picture ends the choice. Media cleanup leaves waiting pictures alone.
+Only text that differs is recorded, and other recordings are reused. A meaning that the learner wrote or took from a glossary stays. The local AI changes the example only. New versions are finished before the regular queue. A failed picture or recording keeps its reason and is not repeated. An own picture ends the choice. Media cleanup leaves waiting files alone.
 
 ### Exchange with the AI provider
 

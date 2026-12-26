@@ -214,6 +214,7 @@ let faceSide = "back";
 let saving = null;
 let expecting = 0;
 let earlier = {};
+let writingNew = null;
 
 function say(message, error = false) {
   const note = document.getElementById("word-note");
@@ -222,10 +223,10 @@ function say(message, error = false) {
 }
 
 function showFace() {
-  const {card, revision} = word().dataset;
+  const {card, revision, look} = word().dataset;
   cardFace.hidden = !card;
   document.getElementById("no-face").hidden = Boolean(card);
-  const wanted = card ? `/cards/${card}/face/${faceSide}?v=${revision}` : "";
+  const wanted = card ? `/cards/${card}/face/${faceSide}?v=${revision}${look ? `&new=${look}` : ""}` : "";
   if (wanted && cardFace.getAttribute("src") !== wanted) cardFace.src = wanted;
 }
 
@@ -360,7 +361,8 @@ async function picture(action, data = {}) {
   const term = shownWord;
   const box = word();
   try {
-    const {revision} = await post(`/cards/${box.dataset.card}/picture${action}`, {revision: box.dataset.revision, ...data});
+    const {revision} = await post(`/cards/${box.dataset.card}/picture${action}`,
+      {revision: box.dataset.revision, version: box.dataset.version, ...data});
     box.dataset.revision = revision;
     for (const field of pictureFields()) field.defaultValue = field.value;
     document.activeElement?.blur();
@@ -372,7 +374,31 @@ async function picture(action, data = {}) {
   }
 }
 
+// The learner's own text for the new version. It stays beside the card until they accept it.
+async function saveNewText() {
+  const changes = [...word().querySelectorAll("[data-new-text]")].filter((field) => field.value !== field.defaultValue);
+  if (!changes.length) return true;
+  const box = word();
+  try {
+    const {version} = await post(`/cards/${box.dataset.card}/picture/text`,
+      Object.fromEntries(changes.map((field) => [field.dataset.newText, field.value])));
+    for (const field of changes) field.defaultValue = field.value;
+    box.dataset.version = version;
+    box.dataset.busy = "yes";
+    say("");
+    return true;
+  } catch (error) {
+    say(error.message, true);
+    return false;
+  }
+}
+
 preview.addEventListener("change", async (event) => {
+  if (event.target.dataset.newText) {
+    writingNew = saveNewText();
+    await writingNew;
+    return;
+  }
   if (event.target.id === "word-prompt") {
     if (await save()) await picture("", {prompt: event.target.value});
   } else if (!event.target.matches("[data-picture]") && await save()) showFace();
@@ -387,7 +413,13 @@ preview.addEventListener("click", async (event) => {
   else if (button.matches("a") && changed().length) {
     event.preventDefault();
     if (await save()) location.assign(button.href);
+  } else if ("note" in button.dataset) {
+    event.preventDefault();
+    await writingNew;
+    if (await saveNewText()) location.assign(button.href);
   } else if (button.dataset.trialAction) {
+    await writingNew;
+    if (button.dataset.trialAction !== "drop" && !(await saveNewText())) return;
     if (await save()) await picture(`/${button.dataset.trialAction}`, {problem: document.getElementById("word-problem")?.value || ""});
   } else if (button.matches("[data-again], [data-remove], [data-restore], [data-add-again]")) {
     if (!(await save())) return;

@@ -457,10 +457,12 @@ def test_interrupted_export_names_each_card_and_retry_adds_no_duplicate(database
     assert fake.creations == 3 and fake.deck_creations == 1
 
 
-def test_client_can_only_read_and_add(anki):
-    """No method that edits, moves, deletes or reschedules may enter this list."""
+def test_client_can_only_read_add_and_update_named_fields(anki):
+    """No method that moves, deletes or reschedules may enter this list. An update carries fields and nothing else,
+    which the fixture checks for every request, and it is only sent after a confirmation (test_new_version.py)."""
     assert client(anki).allowed_methods() == READ_METHODS | {
-        "notes.validateMany", "notes.createMany", "decks.create", "media.get", "media.store", "operations.get"}
+        "notes.validateMany", "notes.createMany", "notes.update", "decks.create", "media.get", "media.store", "operations.get"}
+    assert "notes.update" not in AnkiDeliveryClient(anki.exchange).allowed_methods()
 
 
 def test_saved_setups_survive_an_app_restart(database, anki):
