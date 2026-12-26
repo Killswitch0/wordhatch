@@ -517,3 +517,14 @@ Two separate fake Anki profiles with their own notes, media and sessions. No rea
 - **Speed.** The page takes 0.09 s with 5,000 exported cards in 20 decks.
 - **Tests.** 539 passed, 9 skipped in Docker, 8 launcher tests on macOS, plus 8 JavaScript checks.
 - **Still open.** The same with two disposable profiles in real Anki, see the [walkthrough](verification.md#two-profile-walkthrough).
+
+### New version of a card · 26 December 2026
+
+A fake Anki, voice, picture engine and provider. No real Anki, no real provider and no data of the learner.
+
+- **Fitting content.** Another scene brought a new example and one new recording. The other recordings kept their digests. The same picture idea asked nobody and recorded nothing. Text of the learner was never replaced, and refusing left the card byte for byte as it was.
+- **The note.** Only the changed fields were sent. Note, cards, schedule, tags, other notes and existing files were unchanged, and no note was added.
+- **Trouble.** An answer lost before and after the change, Anki closing right after it, an open editor, an edit in Anki before the confirmation and during the upload, a deleted, retagged or renamed note, another profile, a missing recording and a foreign file with the same name. The note was never written twice or without the confirmation, and the card here changed only after the note was read back.
+- **In the browser.** Headless Chrome with a copy of the app on another port: new version, own text, hearing and accepting in Review, keeping the old card, then the same for an exported card in the Library with the confirmation page. No script errors.
+- **Tests.** 570 passed, 9 skipped in Docker, 8 launcher tests on macOS, plus 8 JavaScript checks.
+- **Still open.** The [walkthrough](verification.md#note-update-walkthrough) in real Anki. How well a real provider or the local AI fits examples to pictures.

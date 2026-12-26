@@ -1,6 +1,6 @@
 # Anki adapter, synchronization and delivery
 
-**Safety boundary.** Only the selected running Anki Desktop collection may be queried through a verified AnkiConnect installation. No database access, profile switching, change to existing notes, template edits, scheduling calls, remote sync commands or media deletion. The app refreshes its view of Desktop. It never starts AnkiWeb synchronization. First verify [routing](architecture.md), [version evidence](decisions.md) and [V2/V4](validation.md). API v1 is selected based on the public upstream schema and synthetic tests. A live disposable-profile walkthrough has passed, with the interrupted-send and playback checks still open.
+**Safety boundary.** Only the selected running Anki Desktop collection may be queried through a verified AnkiConnect installation. No database access, profile switching, template edits, scheduling calls, remote sync commands or media deletion. An existing note changes in one case only: [a confirmed new version](#new-version-of-a-card-in-anki) of a card that this app made. The app refreshes its view of Desktop. It never starts AnkiWeb synchronization. First verify [routing](architecture.md), [version evidence](decisions.md) and [V2/V4](validation.md). API v1 is selected based on the public upstream schema and synthetic tests. A live disposable-profile walkthrough has passed, with the interrupted-send and playback checks still open.
 
 ## Wire contract
 
@@ -22,7 +22,7 @@ Use an explicit allowlist, bounded responses, connect/read timeouts and direct H
 | Catalog and mapping | decks.list, noteTypes.list, noteTypes.get | Stable IDs, ordered fields/templates, note and deck kinds, template deck override. |
 | Enumerate | notes.search with empty query, notes.getMany, cards.getMany | Exhaust nextCursor, check every indexed bulk item and ID, retain current and home deck IDs. |
 | Preflight | notes.search by generated marker, notes.validateMany | Verify exact tag in returned notes. Successful validation reserves nothing. |
-| Mutations, opt-in | decks.create, notes.createMany with atomic false, media.store | One explicit deck. Up to 20 notes per request, each with its own result. Poll operation handles when applicable. |
+| Mutations, opt-in | decks.create, notes.createMany with atomic false, notes.update with fields only, media.store | One explicit deck. Up to 20 notes per request, each with its own result. Poll operation handles when applicable. |
 | Verify | notes.getMany, cards.getMany, media.get, operations.get | Confirm note payload, cards, media bytes and terminal outcomes. |
 
 Every HTTP call to the add-on takes about 50 ms, whatever is inside. Calls that belong together therefore travel in one JSON-RPC array of at most 10 reads or 50 media files (about 6 MB). Each item keeps its own session check, validation and result. If a reply is too large, the read asks for less at once. Parallel connections gain little, because Anki handles them one by one.
@@ -114,3 +114,13 @@ The recovery filter excludes dismissed uncertain intents while All history retai
 The app does this check by itself after every complete read, and never sends anything as part of it.
 
 An uncertain delivery with incomplete mapped coverage reports the note IDs needing review. The original marker is checked directly across the full snapshot, including locally excluded notes. An uncertain delivery does not block switching to another profile. It stays protected and can be checked after its own profile is open again under the same name.
+
+## New version of a card in Anki
+
+`GET /cards/<id>/note` compares and `POST` writes, both under the lock that checks and exports use.
+
+- **Which note.** The confirmed receipt names it. The open profile, note type, operation tag and word must still match. A deleted note is not made again here, that is **Add it again** in the Library.
+- **What is shown.** Only fields that differ between the old and the new card, each with its value in Anki now and its new value. A field that the learner changed in Anki is marked. The confirmation carries a fingerprint of all this. If anything differs on `POST`, nothing is written and the page shows the new state.
+- **Order.** Upload missing files under free names and read them back, read the note again, record the attempt, call `notes.update` with the changed fields, read the note back, then save the new version here. The receipt stays confirmed.
+- **Lost answer.** The same fields can be written twice without harm, so there is no unsure state. If the note cannot be read back, the old card and the new version both stay, and opening the page again shows what the note says.
+- **Limits.** The add-on has no "only if unchanged" option, so an edit in Anki in the moment between the last read and the write can be lost. Old files stay in the media folder. A word that was sent to several profiles is updated only in the profile of its newest card.

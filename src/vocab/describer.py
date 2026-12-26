@@ -18,7 +18,7 @@ KEY = "describe"    # The mark on a card, the option of a paste and the saved st
 ASSISTANTS = {"claude": "Claude", "codex": "Codex"}  # The names of the commands, in alphabetical order. None is a default.
 CHUNK = 10          # Cards in one request. Larger ones saved time only without parallel requests (D27).
 PATIENCE = 1200     # Seconds until the words of a silent worker are given to another one. ./vocab stops after 900.
-TRIES = 3           # Answers without this card before the learner is asked.
+TRIES = drafts.TRIES
 PAUSES = (60, 600, 3600, 10800)  # Seconds after each failure of the assistant. Together they outlast most usage limits.
 settling = Lock()
 
@@ -206,13 +206,15 @@ def check(database):
             batch = db.execute("SELECT * FROM batch WHERE request_id=?", (request["request"],)).fetchone()
             if not batch:
                 continue
-            asked, found = {word["card"] for word in request["words"]}, described(batch, request["words"])
+            # Someone who changed their mind made a new mark. The old answer is not for it.
+            words = [word for word in request["words"] if assistant.expected(drafts.get(db, word["card"]), word)]
+            asked, found = {word["card"] for word in words}, described(batch, words)
             for card in unwritten(db, job):
                 if card["id"] in asked and card["id"] not in found:
                     card["field_meta"][KEY]["tries"] += 1
                     write(db, card["id"], card["field_meta"])
             job["done"] += [card for card in found if card not in job["done"]]
-            job["parts"].append({"batch": batch["id"], "words": request["words"], "whole": asked == set(found)})
+            job["parts"].append({"batch": batch["id"], "words": words, "whole": asked == set(found)})
             del job["open"][worker]
             if asked != set(found):
                 state["answer"] = batch["id"]
@@ -250,8 +252,11 @@ def finish(database, job):
             """SELECT json_extract(decision_json,'$.draft_id') FROM occurrence
                WHERE batch_id=? AND json_type(context_json,'$.image_prompt') IS NOT NULL""", (batch["id"],))}
         left = False
+        requested = {word["card"]: word for part in job["parts"] for word in part["words"]}
         for card in marked(db):
             meta = card["field_meta"]
+            if not assistant.expected(card, requested.get(card["id"], {})):
+                continue  # A newer question about this card waits for its own answer.
             if card["id"] in answered:
                 del meta[KEY]
             elif card["id"] in job["cards"]:
@@ -308,18 +313,16 @@ def ask(database, ids):
 
 
 def improve(database, draft_id, problem=""):
-    """Ask for a better description, because the picture shows the wrong thing. The card keeps both until the learner chooses."""
+    """Ask for another idea: a description with an example that fits it. The card stays until the learner accepts it."""
     with storage.connection(database) as db:
         db.execute("BEGIN IMMEDIATE")
         card = drafts.get(db, draft_id)
         if card["state"] not in ("draft", "approved", "exported"):
             raise ValueError("This card was removed.")
-        if waiting(card):
+        if waiting(card) and "fit" not in card["field_meta"][KEY]:
             raise ValueError("This card already waits for a description.")
-        picture = card["field_meta"].get("image", {})
-        old = picture.get("trial", {}).get("prompt") or picture.get("prompt", "")
-        write(db, draft_id, {**card["field_meta"], KEY: {"tries": 0, "redo": True, "old": old,
-                                                         "problem": " ".join(problem.split())[:300]}})
+        old = drafts.trial_of(card).get("prompt") or card["field_meta"].get("image", {}).get("prompt", "")
+        write(db, draft_id, {**card["field_meta"], KEY: drafts.redo_mark(old=old, problem=" ".join(problem.split())[:300])})
 
 
 def suggested(card):

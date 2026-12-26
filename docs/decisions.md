@@ -309,6 +309,16 @@ The app is meant to stay neutral. Only `./vocab` is limited to macOS on Apple Si
 - **Related words.** A card that was exported before does not ask again about words the learner already saw here. Only a related note that the profile itself brings, such as its own *harbor* for *harbors*, still holds the card back.
 - **Two cards for one word** in one manual export: the second was refused, because its permission was fixed before the first arrived. The sender now sends it in a second round. This also repairs normal exports.
 
+## D33 · A new version of a card, also in Anki
+
+26 December 2026. With D30 a new picture could show a bicycle while the example still spoke of a chair.
+
+- **One proposal.** The waiting picture of D30 now also holds changed text and its recordings. Everything is checked together and saved in one transaction. No migration.
+- **Two ways, no settings.** **New picture** is the same idea. **New picture and example** is another scene. A description that the learner types counts as another scene, because the app cannot tell a small change from a big one. The writer is asked to keep an example that still fits, so nothing is recorded again then.
+- **The sense stays.** The request says that the meaning is fixed and may only be reworded if it contradicts the scene. The local AI does not touch the meaning.
+- **Notes in Anki can change now.** This replaces "never changes a note" from D30, at the learner's request, for one case: the changed fields of a note that the app made, after a page that shows them. `notes.update` of the pinned add-on writes the named fields and nothing else. We read this in its source and have not tried it in real Anki. See the [rules and limits](anki.md#new-version-of-a-card-in-anki).
+- **No lasting link.** A change made in Anki is not copied back here. It is only shown when it would be replaced.
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.

@@ -60,6 +60,16 @@ User-operated, with two disposable profiles and sync off. Not run yet. Use a sep
 7. Paste three words with automatic export on, switch to B before they are finished and wait. Nothing may be added to either profile, and the page must say why.
 8. With a deck exported to A, open **Decks** and switch to B. The page must name B within about 10 seconds. Export the deck. Its cards in B have the same text, audio and picture, and A is unchanged. The deck then has nothing left to add.
 
+### Note update walkthrough
+
+User-operated, with a disposable profile and sync off. Not run yet.
+
+1. Export one card with picture and audio. Answer it once in Anki, and note its interval and the number of reviews in **Card Info**.
+2. In the Library choose **New picture and example**, then **Accept & Save…**. The page lists only picture, example and example audio. Confirm.
+3. In Anki the same note has the new content. **Card Info**, deck, tags and the number of notes are as before. Play the audio.
+4. Make another version, change the example in Anki, then open the page. It must warn about that field.
+5. Make another version, keep the note open in Anki's browser and confirm. Either the note is updated, or the page asks to close the editor and nothing changed.
+
 ## Acceptance scenarios
 
 | ID | Given and action | Required observation |

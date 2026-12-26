@@ -1,1 +1,0 @@
-{% macro trial_state(card) %}{% set trial = card.field_meta.get('image', {}).get('trial') %}{% if card.field_meta.get('describe', {}).get('redo') and card.field_meta.describe.tries < 3 %}asking{% elif not trial %}{% elif trial.digest %}ready{% elif trial.error %}failed{% else %}drawing{% endif %}{% endmacro %}

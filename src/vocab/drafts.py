@@ -3,6 +3,7 @@
 import json
 import hashlib
 from random import randrange
+import re
 from uuid import uuid4
 
 from . import storage, sync
@@ -12,6 +13,7 @@ from .parsing import MAX_PROMPT
 
 FIELDS = ("term", "ipa", "answer", "example")
 SPOKEN = {"audio": "term", "audio_meaning": "answer", "audio_example": "example"}
+TRIES = 3  # Answers of the AI provider without this card before the learner is asked.
 
 
 def fixed_prompt(meta):
@@ -277,22 +279,35 @@ def describe(database, draft_id, revision, text):
         return revision + 1
 
 
-# A new picture beside the current one. It is kept in the field meta, and the card changes only when the learner chooses it.
+# A new version of a card beside the current one: another picture and, if its idea changed, text and recordings that fit it.
+# It is kept in the field meta as the trial of the image, and the card changes only when the learner accepts all of it.
+
+def same(first, second):
+    """The same text, apart from capitals, spaces and punctuation."""
+    return re.findall(r"\w+", first.casefold()) == re.findall(r"\w+", second.casefold())
+
 
 def shown_picture(draft):
     return next((asset for asset in draft["assets"] if asset["slot"] == "image" and not asset["stale"]), None)
 
 
 def redescribed(meta):
-    """Whether an assistant was asked for a better description of a picture that the card already has."""
+    """Whether an assistant was asked about a new version of a card that is already written."""
     return bool(meta.get("describe", {}).get("redo"))
 
 
-def set_trial(db, draft_id, trial):
+def trial_of(draft):
+    return draft["field_meta"].get("image", {}).get("trial", {})
+
+
+def set_trial(db, draft_id, trial, mark=None):
+    """A mark lets the card wait for text from the assistant."""
     meta = get(db, draft_id)["field_meta"]
     picture = {name: value for name, value in meta.get("image", {}).items() if name != "trial"}
     if redescribed(meta):
-        del meta["describe"]  # The learner decided, or the new description is here.
+        del meta["describe"]  # The learner decided, or the answer is here.
+    if mark and "describe" not in meta:
+        meta["describe"] = mark
     meta["image"] = {**picture, "trial": trial} if trial else picture
     db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(meta), draft_id))
 
@@ -302,17 +317,29 @@ def new_trial(prompt, source=None):
     return {"id": str(uuid4()), "prompt": prompt, "seed": randrange(2**32), **({"prompt_source": source} if source else {})}
 
 
-def try_picture(database, draft_id, text=None):
-    """Draw another picture, from the same description or from the learner's text. Empty text means the imported one."""
+def redo_mark(**details):
+    return {"id": str(uuid4()), "tries": 0, "redo": True, **details}
+
+
+def try_picture(database, draft_id, text=None, writer=None):
+    """Draw another picture, from the same description or from the learner's text. Empty text means the imported one.
+    Another description is another idea, so the writer adapts the example to it: an assistant, "local" or nobody."""
     with storage.connection(database) as db:
         db.execute("BEGIN IMMEDIATE")
         draft = get(db, draft_id)
         if draft["state"] not in ("draft", "approved", "exported"):
             raise ValueError("This card was removed.")
-        picture = draft["field_meta"].get("image", {})
-        last = picture.get("trial", {})
+        meta = draft["field_meta"]
+        picture, last, mark = meta.get("image", {}), trial_of(draft), None
+        kept = {name: last[name] for name in ("text", "typed", "source", "fits") if name in last}
+        kept["audio"] = {slot: entry for slot, entry in last.get("audio", {}).items() if "error" not in entry}
         if text is None:
-            trial = new_trial(last.get("prompt") or picture.get("prompt") or draft["fields"]["term"], last.get("prompt_source"))
+            trial = {**new_trial(last.get("prompt") or picture.get("prompt") or draft["fields"]["term"],
+                                 last.get("prompt_source")), **kept}
+            if last.get("adapt"):
+                trial["adapt"] = True
+            if redescribed(meta) and "fit" in meta["describe"]:
+                mark = meta["describe"]
         else:
             text = text.strip()
             if len(text) > MAX_PROMPT:
@@ -321,58 +348,205 @@ def try_picture(database, draft_id, text=None):
             text = text or picture.get("imported_prompt") or picture.get("prompt", "")
             if last and text == last.get("prompt"):
                 return
-            trial = new_trial(text, source) if text and text != picture.get("prompt") else None
-        set_trial(db, draft_id, trial)
+            trial = {**new_trial(text, source), **kept} if text and text != picture.get("prompt") else None
+            if trial and draft["fields"]["answer"].strip() and "example" not in trial.get("typed", ()):
+                trial.pop("fits", None)
+                if writer == "local":
+                    trial["adapt"] = True
+                elif writer:
+                    mark = redo_mark(fit=text)
+        set_trial(db, draft_id, trial, mark)
+
+
+def adapt(draft, trial, written, source):
+    """Text that fits the new picture. What the learner typed stays, also a meaning, and so does what says the same."""
+    text, fields = dict(trial.get("text", {})), draft["fields"]
+    for name in ("answer", "example"):
+        value = (written.get(name) or "").strip()
+        own = name == "answer" and draft["field_meta"].get(name, {}).get("source") not in ("local-model", "external")
+        if not value or own or name in trial.get("typed", ()):
+            continue
+        text.pop(name, None)
+        if not same(value, fields[name]):
+            text[name] = value
+    trial.update(text=text, source=source, fits=True)
+    trial.pop("adapt", None)
+    return trial
+
+
+def edit_trial(database, draft_id, changes):
+    """The learner's own text for the new version. Recordings are made again only for text that changed."""
+    with storage.connection(database) as db:
+        db.execute("BEGIN IMMEDIATE")
+        draft = get(db, draft_id)
+        trial = trial_of(draft)
+        if not trial:
+            raise ValueError("There is no new version to change.")
+        text, typed = dict(trial.get("text", {})), set(trial.get("typed", ()))
+        for name, value in changes.items():
+            value = value.strip()
+            if value == text.get(name, draft["fields"][name]).strip():
+                continue
+            if name == "answer" and not value:
+                raise ValueError("The card needs a meaning.")
+            typed.add(name)
+            text.pop(name, None)
+            if value != draft["fields"][name].strip():
+                text[name] = value
+        validate_edit(draft, {**draft["fields"], **text}, draft["tags"])
+        trial.update(text=text, typed=sorted(typed))
+        db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(draft["field_meta"]), draft_id))
+        return version(trial)
+
+
+def version(trial):
+    """Names what the learner looks at, so that nothing else is accepted."""
+    return selection_fingerprint([trial.get("id"), trial.get("digest"), trial.get("text", {})])[:32]
+
+
+def unspoken(draft):
+    """Slots whose new text has not been read out yet."""
+    trial = trial_of(draft)
+    text, audio = trial.get("text", {}), trial.get("audio", {})
+    return [slot for slot, field in SPOKEN.items()
+            if text.get(field) and audio.get(slot, {}).get("text") != text[field]]
+
+
+def trial_step(draft):
+    """What the background work has to make next for a new version, or None."""
+    trial = trial_of(draft)
+    if not trial or trial.get("error"):
+        return None
+    return "image" if not trial.get("digest") else "text" if trial.get("adapt") else "audio" if unspoken(draft) else None
 
 
 def waiting_trials(database):
     with storage.connection(database) as db:
-        return [get(db, row["id"]) for row in db.execute(
+        rows = [get(db, row["id"]) for row in db.execute(
             """SELECT id FROM draft WHERE state IN ('draft','approved','exported')
-               AND json_extract(field_meta_json,'$.image.trial.prompt') IS NOT NULL
-               AND json_extract(field_meta_json,'$.image.trial.digest') IS NULL
-               AND json_extract(field_meta_json,'$.image.trial.error') IS NULL ORDER BY updated_at,id""").fetchall()]
+               AND json_extract(field_meta_json,'$.image.trial.id') IS NOT NULL ORDER BY updated_at,id""").fetchall()]
+    return [draft for draft in rows if trial_step(draft)]
 
 
-def finish_trial(database, draft_id, identifier, result):
-    """Add the drawn picture or the error, unless the learner went on to something else meanwhile."""
+def finish_trial(database, draft_id, identifier, change):
+    """Let change(draft, trial) add a finished part, unless the learner went on to something else meanwhile."""
     with storage.connection(database) as db:
         db.execute("BEGIN IMMEDIATE")
-        meta = get(db, draft_id)["field_meta"]
-        trial = meta.get("image", {}).get("trial", {})
-        if trial.get("id") == identifier:
-            trial.update(result)
-            db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(meta), draft_id))
-
-
-def use_trial(database, draft_id, revision):
-    """Put the new picture on the card, together with its description."""
-    from .media import attach_asset
-    with storage.connection(database) as db:
         draft = get(db, draft_id)
-    if draft["state"] == "exported":
-        raise ValueError("This card is in Anki. Save the picture and put it on the note there.")
-    trial = draft["field_meta"].get("image", {}).get("trial", {})
+        trial = trial_of(draft)
+        if trial.get("id") == identifier:
+            change(draft, trial)
+            db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(draft["field_meta"]), draft_id))
+
+
+def new_recordings(trial):
+    """{slot: recording, or {} if there is none} for every text that the new version changes."""
+    text, audio = trial.get("text", {}), trial.get("audio", {})
+    return {slot: audio[slot] if audio.get(slot, {}).get("digest") and audio[slot]["text"] == text[field] else {}
+            for slot, field in SPOKEN.items() if field in text}
+
+
+def proposed(db, draft):
+    """The card as it would be after accepting the new version."""
+    from .media import get_asset
+    trial = trial_of(draft)
+    made = {**new_recordings(trial), "image": trial if trial.get("digest") else {}}
+    assets = [asset for asset in draft["assets"] if asset["slot"] not in made]
+    assets += [dict(get_asset(db, item["digest"]), slot=slot, recipe_key=item["recipe_key"], stale=0)
+               for slot, item in made.items() if item]
+    return dict(draft, fields={**draft["fields"], **trial.get("text", {})}, assets=sorted(assets, key=lambda asset: asset["slot"]))
+
+
+def proposal(draft):
+    """The new version for the pages: what it is waiting for, its text and what to play. None if there is none."""
+    trial, mark = trial_of(draft), draft["field_meta"].get("describe", {}) if redescribed(draft["field_meta"]) else {}
+    waiting = bool(mark) and mark["tries"] < TRIES
+    if not trial and not waiting:
+        return None
+    text, clips = trial.get("text", {}), {asset["slot"]: asset["digest"] for asset in draft["assets"] if not asset["stale"]}
+    clips.update({slot: item.get("digest") for slot, item in new_recordings(trial).items()})
+    if waiting and "fit" not in mark:
+        state, note = "asking", "Waiting for a new idea from your AI provider…"
+    elif trial.get("error"):
+        state, note = "failed", f"No new picture. {trial['error']}"
+    elif not trial.get("digest"):
+        state, note = "drawing", "Drawing a new picture…"
+    elif waiting or trial.get("adapt"):
+        state, note = "writing", "Adapting the example to the new picture…"
+    elif unspoken(draft):
+        state, note = "recording", "Recording the new text…"
+    else:
+        state = "ready"
+        note = "New version. Check it and change what you like." if text else "New picture. The text and audio stay the same."
+        if trial.get("prompt_source") and "fits" not in trial and "example" not in trial.get("typed", ()):
+            note = "New picture. Check that the example still fits it."  # Nobody could adapt it.
+        recorded = trial.get("audio", {})
+        errors = {recorded[slot]["error"] for slot, field in SPOKEN.items()
+                  if text.get(field) and recorded.get(slot, {}).get("error")}
+        note += "".join(f" The new text has no recording. {error}" for error in sorted(errors))
+    return {"state": state, "note": note, "digest": trial.get("digest"), "text": text, "version": version(trial),
+            "look": version(trial) + str(len([slot for slot in SPOKEN if clips.get(slot)])),
+            "fields": {**draft["fields"], **text}, "answer_audio": clips.get("audio_meaning"),
+            "example_audio": clips.get("audio_example")}
+
+
+def check_version(draft, seen):
+    trial = trial_of(draft)
     if not trial.get("digest"):
-        raise ValueError("There is no new picture to use.")
-    revision = attach_asset(database, draft_id, revision, "image", trial["digest"],
-                            {"source": "generated", "recipe_key": trial["recipe_key"]}, trial["recipe_key"])
+        raise ValueError("There is no new version to save.")
+    if seen is not None and seen != version(trial):
+        raise ValueError("The new version changed just now. Look at it again.")
+    return trial
+
+
+def apply_trial(db, draft):
+    """Save picture, description, text and recordings together. A card in Anki is changed there first."""
+    from .media import put_asset
+    trial, meta = trial_of(draft), draft["field_meta"]
+    text = trial.get("text", {})
+    fields = {**draft["fields"], **text}
+    validate_edit(draft, fields, draft["tags"])
+    for name in text:
+        typed = name in trial.get("typed", ())
+        meta[name] = {**({"source": "manual"} if typed else trial["source"]), "at": storage.now(), "manual_lock": typed}
+    for slot, item in {**new_recordings(trial), "image": trial}.items():
+        if item:
+            put_asset(db, draft["id"], slot, item["digest"], {"source": "generated", "recipe_key": item["recipe_key"]},
+                      item["recipe_key"])
+        elif text[SPOKEN[slot]]:
+            db.execute("UPDATE draft_asset SET stale=1 WHERE draft_id=? AND slot=?", (draft["id"], slot))
+        else:
+            db.execute("DELETE FROM draft_asset WHERE draft_id=? AND slot=?", (draft["id"], slot))
+    picture = meta["image"]
+    del picture["trial"]
+    picture.pop("manual_lock", None)
+    if trial.get("prompt_source"):
+        picture.update(prompt=trial["prompt"], prompt_source=trial["prompt_source"])
+        if trial["prompt_source"] == "external":
+            picture["imported_prompt"] = trial["prompt"]
+    if "prompt_for" in picture:
+        picture["prompt_for"] = fields["answer"]
+    if redescribed(meta):
+        del meta["describe"]
+    db.execute("""UPDATE draft SET fields_json=?,field_meta_json=?,state=CASE state WHEN 'exported' THEN state ELSE 'draft' END,
+                  approved_revision=NULL,revision=revision+1,updated_at=? WHERE id=?""",
+               (storage.encode(fields), storage.encode(meta), storage.now(), draft["id"]))
+
+
+def use_trial(database, draft_id, revision, seen=None):
+    """Accept the new version of an open card."""
     with storage.connection(database) as db:
         db.execute("BEGIN IMMEDIATE")
-        meta = get(db, draft_id)["field_meta"]
-        picture = meta.get("image", {})
-        if picture.get("trial", {}).get("id") != trial["id"]:
-            return revision
-        del picture["trial"]
-        picture.pop("manual_lock", None)
-        if trial.get("prompt_source"):
-            picture.update(prompt=trial["prompt"], prompt_source=trial["prompt_source"])
-            if trial["prompt_source"] == "external":
-                picture["imported_prompt"] = trial["prompt"]
-        if redescribed(meta):
-            del meta["describe"]
-        db.execute("UPDATE draft SET field_meta_json=? WHERE id=?", (storage.encode(dict(meta, image=picture)), draft_id))
-    return revision
+        draft = get(db, draft_id)
+        if draft["state"] == "exported":
+            raise ValueError("This card is in Anki. Look at the change and confirm it first.")
+        if draft["revision"] != revision or draft["state"] not in ("draft", "approved"):
+            raise ValueError("Draft changed. Review the current revision.")
+        check_version(draft, seen)
+        storage.guard_term_edits(db, draft["term_id"])
+        storage.cancel_ready(db, draft_id)
+        apply_trial(db, draft)
+        return revision + 1
 
 
 def drop_trial(database, draft_id):

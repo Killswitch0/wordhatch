@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Update the note in Anki · Wordhatch{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='note.js') }}" defer></script>{% endblock %}
+{% macro side(value) %}
+  {% for file in value.files %}{% set address = url_for('media_preview', digest=file.digest) %}{% if file.image %}<img src="{{ address }}" alt="Picture">{% else %}<button type="button" class="icon" data-play="{{ address }}" aria-label="Play the recording">▶</button>{% endif %}{% endfor %}
+  {% if value.text %}<p>{{ value.text }}</p>{% endif %}
+  {% if value.unknown %}<p><small>A file that this app did not make.</small></p>{% endif %}
+  {% if not value.text and not value.files and not value.unknown %}<p><small>Empty</small></p>{% endif %}
+{% endmacro %}
+{% block main %}
+    <p><a href="{{ back }}">← Back to the Library</a></p>
+    {% if done %}
+    <h1>Saved</h1>
+    <p role="status">The note <strong>{{ word }}</strong> in Anki and the card here have the new version. The review history is unchanged.</p>
+    {% elif wait %}
+    <h1>One moment</h1>
+    <p role="status" data-wait><span class="spinner tiny"></span>The new text is being recorded. This page continues by itself.</p>
+    {% elif not plan %}
+    <h1>The note was not updated</h1>
+    <p class="error" role="alert">{{ error }}</p>
+    <p>The new version waits in the Library until you accept or discard it.</p>
+    {% else %}
+    <h1>Update “{{ plan.word }}” in Anki</h1>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <p>Anki profile <strong>{{ plan.profile }}</strong>. {{ 'This field is' if plan.changes|length == 1 else 'These fields are' }} replaced on the existing note:</p>
+    {% for change in plan.changes %}
+    <section class="change">
+      <h2>{{ change.field }}</h2>
+      {% if change.edited %}<p class="warn">You changed this field in Anki. The new version replaces your change.</p>{% endif %}
+      <div class="row"><div><small>In Anki now</small>{{ side(change.now) }}</div><div><small>New</small>{{ side(change.after) }}</div></div>
+    </section>
+    {% endfor %}
+    <form action="{{ url_for('note_update_save', draft_id=plan.id) }}" method="post" id="note-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="plan" value="{{ plan.fingerprint }}">
+      <div class="row"><button>Update the note in Anki</button><a href="{{ back }}">Cancel</a></div>
+    </form>
+    <p><small>No new note is made. Its cards, review history, deck, tags and other fields stay as they are. The old picture and audio files stay in Anki's media folder.</small></p>
+    {% endif %}
+{% endblock %}

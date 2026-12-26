@@ -149,7 +149,7 @@ class Autopilot:
         self.refresh_anki()
         self.fill_from_glossary()
         while not self.interrupted():
-            self.draw_trials()
+            self.finish_trials()
             promised = set(self.automatic.draft_ids()) if self.automatic else set()
             asked = set(self.asked)
             wanted = promised | asked | {draft_id for draft_id, _ in list(self.redo)}
@@ -430,22 +430,71 @@ class Autopilot:
             except ValueError as exc:
                 self.fail(draft, "image", exc)
 
-    def draw_trials(self):
-        """Pictures that the learner asked for come first. Each waits beside the current one."""
-        for draft in drafts.waiting_trials(self.database) if self.images else ():
-            if self.stopping.is_set():
-                return
-            trial = draft["field_meta"]["image"]["trial"]
-            self.message, self.working = "Drawing a new picture", {draft["id"]: STAGES["image"]}
-            try:
-                with self.heavy_gate:
-                    digest, recipe_key = media.draw_image(
-                        self.database, self.images.recipe(trial["prompt"][:MAX_PROMPT], trial["seed"]), self.images)
-                result = {"digest": digest, "recipe_key": recipe_key}
-            except ValueError as exc:
-                result = {"error": str(exc)}
-            drafts.finish_trial(self.database, draft["id"], trial["id"], result)
+    def finish_trials(self):
+        """New versions that the learner asked for come first. Each waits beside the current card."""
+        work = {"image": self.draw_trial, "text": self.adapt_trial, "audio": self.record_trial}
+        for draft in drafts.waiting_trials(self.database):
+            while (step := drafts.trial_step(draft)) and not (step == "image" and not self.images):
+                self.message, self.working = "Making a new version", {draft["id"]: STAGES[step]}
+                change = work[step](draft, drafts.trial_of(draft))
+                if self.stopping.is_set():
+                    return
+                drafts.finish_trial(self.database, draft["id"], drafts.trial_of(draft)["id"], change)
+                with storage.connection(self.database) as db:
+                    draft = drafts.get(db, draft["id"])
         self.working = {}
+
+    def draw_trial(self, draft, trial):
+        try:
+            with self.heavy_gate:
+                digest, recipe_key = media.draw_image(
+                    self.database, self.images.recipe(trial["prompt"][:MAX_PROMPT], trial["seed"]), self.images)
+            result = {"digest": digest, "recipe_key": recipe_key}
+        except ValueError as exc:
+            result = {"error": str(exc)}
+        return lambda _, now: now.update(result)
+
+    def adapt_trial(self, draft, trial):
+        """The local AI writes an example for a description that the learner changed."""
+        try:
+            if not self.model:
+                raise ValueError("No local AI model is installed.")
+            with self.heavy_gate:
+                shown = dict(draft, fields={**draft["fields"], **trial.get("text", {})})
+                written = self.model.adapt(shown, trial["prompt"])
+        except ValueError:
+            return lambda _, now: now.pop("adapt", None)  # The page asks the learner to check the example.
+        source = {"source": "local-model", "model": self.model.model, "style": suggestions.CARD_STYLE}
+        return lambda current, now: drafts.adapt(current, now, written, source)
+
+    def record_trial(self, draft, trial):
+        """Read out only the text that the new version changes."""
+        provider = self.audio_runner and self.audio_runner.provider
+        new, entries = dict(draft, fields={**draft["fields"], **trial["text"]}), {}
+        with self.heavy_gate, (provider.batch() if isinstance(provider, KokoroProvider) else nullcontext()):
+            for slot in drafts.unspoken(draft):
+                entries[slot] = entry = {"text": new["fields"][drafts.SPOKEN[slot]]}
+                if not self.speaks(draft, slot):
+                    continue
+                try:
+                    if not provider:
+                        raise ValueError("No voice is set up.")
+                    digest, recipe_key = media.record_text(self.database, provider.recipe(new, entry["text"], 1.0), provider, slot)
+                    entry.update(digest=digest, recipe_key=recipe_key)
+                except ValueError as exc:
+                    entry["error"] = str(exc)
+        return lambda _, now: now.update(audio={**now.get("audio", {}), **entries})
+
+    def speaks(self, draft, slot):
+        """Whether changed text needs a recording: the card has one now, or would get one by the settings."""
+        if self.media_blocked():
+            return False
+        if any(asset["slot"] == slot for asset in draft["assets"]):
+            return True
+        wanted = self.options()
+        translated = wanted["meaning_language"] and not draft["language"].startswith(wanted["meaning_language"])
+        return bool(self.audio_runner and wanted["auto_audio"] and not draft["field_meta"].get(slot, {}).get("manual_lock")
+                    and not (slot == "audio_meaning" and translated))
 
     def attach_picture(self, draft, recipe, revision):
         with storage.connection(self.database) as db:

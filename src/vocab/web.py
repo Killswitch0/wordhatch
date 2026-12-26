@@ -15,7 +15,7 @@ from flask import Flask, Response, abort, redirect, render_template, request, ur
 from waitress import serve
 
 from . import (assistant, describer, storage, registry, sync, drafts, exports, decks, glossary, media, tts, suggestions,
-               illustration, library, overview, preview, profiles, confirmation, automatic, reuse)
+               illustration, library, overview, preview, profiles, confirmation, automatic, reuse, note_update)
 from .autopilot import Autopilot, Sender
 from .anki import AnkiReadError, AnkiDeliveryClient, post_local
 from .identity import normalize
@@ -57,6 +57,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         return f"{value[:16].replace('T', ' ')} UTC" if value else ""
 
     app.add_template_filter(overview.ago, "ago")
+    app.add_template_global(drafts.proposal, "proposal")
 
     @app.context_processor
     def optional_features():
@@ -119,6 +120,17 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
     def can_write():
         return bool(autopilot and autopilot.model and autopilot.model.available())
 
+    def adapter():
+        """Who can fit an example to a changed picture description now: the writer of new cards, if it is there."""
+        with storage.connection(database) as db:
+            name = describer.writer(db, connected() or ())
+        return name if name in (connected() or ()) or (name == "local" and can_write()) else None
+
+    def exchange():
+        name = adapter()
+        return {**describer.status(database, connected()),
+                "adapter": "The local AI" if name == "local" else describer.ASSISTANTS.get(name)}
+
     def board_view():
         view = overview.board(database, anki_reader, watch)
         view["auto"] = autopilot.status() if autopilot else {"busy": False, "message": None, "problem": None}
@@ -128,7 +140,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         view["automatic"] = unattended.status() if unattended else []
         view["can_automate"] = bool(unattended and view["destination"]["target"])
         moving = any(item["state"] in automatic.OPEN for item in view["automatic"])
-        view["describe"] = describer.status(database, connected())
+        view["describe"] = exchange()
         if moving:
             if view["sending"] and not view["sending"]["active"]:
                 view["sending"] = None  # The summary at the end covers it.
@@ -213,7 +225,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
             with storage.connection(database) as db:
                 draft = drafts.get(db, draft_id)
             if drafts.shown_picture(draft) or draft["state"] == "exported":
-                drafts.try_picture(database, draft_id, text)
+                drafts.try_picture(database, draft_id, text, adapter())
             else:
                 revision = drafts.describe(database, draft_id, revision, text)
         except ValueError as exc:
@@ -228,7 +240,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         revision = request.form.get("revision", type=int)
         try:
             if action == "use":
-                revision = drafts.use_trial(database, draft_id, revision)
+                revision = drafts.use_trial(database, draft_id, revision, request.form.get("version"))
             elif action == "drop":
                 drafts.drop_trial(database, draft_id)
             elif action == "improve":
@@ -244,6 +256,64 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         if autopilot:
             autopilot.wake()
         return {"revision": revision}
+
+    @app.post("/cards/<int:draft_id>/picture/text")
+    def card_picture_text(draft_id):
+        """The learner's changes to the text of the new version. The card itself stays as it is."""
+        try:
+            changes = {name: request.form[name] for name in ("answer", "example") if name in request.form}
+            version = drafts.edit_trial(database, draft_id, changes)
+        except ValueError as exc:
+            return {"error": str(exc)}, 409
+        if autopilot:
+            autopilot.wake()
+        return {"version": version}
+
+    def can_change_notes():
+        return bool(sender and anki_reader.allow_writes and anki_reader.allow_media)
+
+    def note_page(draft_id, status=200, **view):
+        try:
+            with storage.connection(database) as db:
+                draft = drafts.get(db, draft_id)
+        except ValueError:
+            abort(404)
+        word = draft["fields"]["term"]
+        back = url_for("registry_page", q=word) + f"#term-{draft['term_id']}"
+        return render_template("note_update.html", csrf=csrf_token, word=word, back=back, **view), status
+
+    def note_change(draft_id, final):
+        """Accept a new version of a card in Anki: first look, then change exactly what was shown."""
+        if not can_change_notes():
+            return note_page(draft_id, 503, error="Anki is not connected with the right to change notes and add pictures.")
+        follow_profile()
+        if not sender.anki_lock.acquire(timeout=15):
+            return note_page(draft_id, 409, error="Anki is busy with a check or an export. Try again in a moment.")
+        try:
+            plan = note_update.plan(database, anki_reader, draft_id)
+            if not final:
+                return note_page(draft_id, plan=plan)
+            if plan["fingerprint"] != request.form.get("plan"):
+                return note_page(draft_id, 409, plan=plan, error="Something changed since you looked. Nothing was updated. "
+                                                                 "Check the details and confirm again.")
+            note_update.save(database, anki_reader, plan)
+        except note_update.StillRecording:
+            return note_page(draft_id, 409, wait=True)
+        except (ValueError, OSError, AnkiReadError) as exc:
+            return note_page(draft_id, 409, error=overview.plain(str(exc)))
+        finally:
+            sender.anki_lock.release()
+        return redirect(url_for("note_update_page", draft_id=draft_id, done="yes"), code=303)
+
+    @app.get("/cards/<int:draft_id>/note")
+    def note_update_page(draft_id):
+        if request.args.get("done") == "yes":
+            return note_page(draft_id, done=True)
+        return note_change(draft_id, final=False)
+
+    @app.post("/cards/<int:draft_id>/note")
+    def note_update_save(draft_id):
+        return note_change(draft_id, final=True)
 
     @app.get("/ask-ai")
     def ask_ai():
@@ -339,6 +409,8 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
         try:
             with storage.connection(database) as db:
                 draft = drafts.get(db, draft_id)
+                if "new" in request.args and drafts.trial_of(draft).get("digest"):
+                    draft = drafts.proposed(db, draft)
                 target = draft["target"] or drafts.default_target(db, draft["language"])
                 response = Response(preview.document(db, draft, target, side), mimetype="text/html")
         except ValueError:
@@ -884,7 +956,7 @@ def create_app(database: Path, worker=None, anki_reader=None, export_runner=None
             word = library.one(database, term_id, **in_progress())
         except ValueError:
             abort(404)
-        return render_template("library_word.html", word=word, describe=describer.status(database, connected()), can_record=word["open"] and can_record(word["card"], autopilot.options() if autopilot else None),
+        return render_template("library_word.html", word=word, describe=exchange(), notes=can_change_notes(), can_record=word["open"] and can_record(word["card"], autopilot.options() if autopilot else None),
                                can_draw=bool(autopilot and autopilot.images and autopilot.images.available()),
                                can_write=can_write())
 

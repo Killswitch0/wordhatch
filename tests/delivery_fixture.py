@@ -19,12 +19,14 @@ class DeliveryFixture(SyntheticAnki):
         self.media = {}
         self.operations = {}
         self.media_uploads = 0
+        self.updates = []         # The patches that reached Anki.
+        self.update_fault = None  # "before", "after" or an error code.
 
     def result(self, method, params):
         if method == "api.describe":
             result = super().result(method, params)
             result["methods"] += [{"name": name, "available": name not in self.disabled, "reason": None}
-                                  for name in ("notes.validateMany", "notes.createMany", "decks.create",
+                                  for name in ("notes.validateMany", "notes.createMany", "notes.update", "decks.create",
                                                "media.get", "media.store", "operations.get")]
             return result
         return super().result(method, params)
@@ -43,7 +45,13 @@ class DeliveryFixture(SyntheticAnki):
     def exchange(self, payload):
         request = json.loads(payload)
         method = request["method"]
-        if method not in {"notes.validateMany", "notes.createMany", "decks.create",
+        if method == "notes.getMany" and any(identifier not in self.notes for identifier in request["params"]["ids"]):
+            self.requests.append(method)
+            items = [{"index": index, **({"result": self.notes[identifier]} if identifier in self.notes else
+                                         {"error": {"code": 1001, "message": "Missing fixture note"}})}
+                     for index, identifier in enumerate(request["params"]["ids"])]
+            return 200, json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": {"items": items}}).encode()
+        if method not in {"notes.validateMany", "notes.createMany", "notes.update", "decks.create",
                           "media.get", "media.store", "operations.get"}:
             return super().exchange(payload)
         self.requests.append(method)
@@ -71,6 +79,20 @@ class DeliveryFixture(SyntheticAnki):
             result = {"operationId": operation, "method": "media.store", "session": self.session}
         elif method == "operations.get":
             result = self.operations[params["operationId"]]
+        elif method == "notes.update":
+            fault, self.update_fault = self.update_fault, None
+            if isinstance(fault, int):
+                return 200, json.dumps({"jsonrpc": "2.0", "id": request["id"],
+                                       "error": {"code": fault, "message": "Fixture refusal"}}).encode()
+            if fault == "before":
+                raise AnkiReadError("Synthetic connection lost before commit.")
+            assert set(params) == {"id", "patch", "session"} and set(params["patch"]) == {"fields"}
+            result = self.notes[params["id"]]
+            assert set(params["patch"]["fields"]) <= set(result["fields"])
+            result["fields"] = {**result["fields"], **params["patch"]["fields"]}
+            self.updates.append(params["patch"]["fields"])
+            if fault == "after":
+                raise AnkiReadError("Synthetic connection lost after commit.")
         elif method == "notes.validateMany":
             result = {"items": [{"index": index, "result": self.validate(note)}
                                 for index, note in enumerate(params["notes"])]}

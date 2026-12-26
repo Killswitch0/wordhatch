@@ -153,7 +153,13 @@ button.small { padding: .25rem .7rem; font-size: .9rem; }
 .trial > * + .row { margin-top: .6rem; }
 .trial figure { flex: 1; margin: 0; text-align: center; }
 .trial img { width: 100%; border-radius: 10px; }
-.trial [hidden] { display: none; }
+.trial [hidden], #review-text[hidden] { display: none; }
+.change { border-top: 1px solid var(--line); padding: .7rem 0; }
+.change h2 { margin: 0 0 .4rem; }
+.change .row { align-items: flex-start; gap: 1.5rem; }
+.change .row > div { flex: 1; min-width: 12rem; }
+.change p { white-space: pre-line; overflow-wrap: anywhere; margin: .3rem 0; }
+.change img { display: block; width: 100%; max-width: 256px; border-radius: 10px; margin: .3rem 0; }
 .ask-better input { flex: 1; min-width: 10rem; width: auto; }
 .quiet { color: var(--muted); font-size: .9rem; text-decoration: none; }
 .thumb { display: block; width: 84px; height: 84px; object-fit: cover; border-radius: 10px; margin-top: .3rem; cursor: pointer; }

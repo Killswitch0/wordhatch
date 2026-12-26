@@ -288,6 +288,7 @@ let side = "back";
 let shown = "";
 let player = null;
 let describing = null;
+let writingNew = null;
 
 // Save the picture description. The app draws a changed one by itself.
 async function describe(card) {
@@ -337,32 +338,56 @@ function showReview() {
   const note = card.querySelector("[data-part='note']");
   const error = card.querySelector("[data-error]");
   document.getElementById("review-note").textContent = error.hidden ? note.textContent.trim() : error.textContent;
-  document.getElementById("approve-card").disabled = Boolean(note.dataset.stage) || !values(card).answer;
+  // A new version is accepted or refused first.
+  document.getElementById("approve-card").disabled = Boolean(note.dataset.stage || picture.dataset.new) || !values(card).answer;
   document.getElementById("approve-card").textContent = note.dataset.approved === "yes" ? "Next" : "Approve and next";
   document.getElementById("record-again").hidden = note.dataset.record !== "yes" || Boolean(note.dataset.stage);
   document.getElementById("no-picture").hidden = !card.querySelector(".thumb");
   document.getElementById("review-details").href = `/drafts/${card.dataset.id}`;
-  const wanted = `/cards/${card.dataset.id}/face/${side}?v=${card.dataset.revision}`;
+  const wanted = `/cards/${card.dataset.id}/face/${side}?v=${card.dataset.revision}${picture.dataset.new ? `&new=${picture.dataset.look}` : ""}`;
   if (wanted !== shown) {
     shown = wanted;
     face.src = wanted;
   }
 }
 
-// A new picture waits beside the old one until the learner chooses.
+// A new version waits beside the card until the learner accepts it: picture, text and recordings together.
 function showTrial(picture) {
-  const {trial, new: digest, trialError} = picture.dataset;
+  const {trial, new: digest, note, changed} = picture.dataset;
   const old = picture.querySelector(".thumb");
   document.getElementById("trial").hidden = !trial;
+  document.getElementById("review-text").hidden = Boolean(digest);
   if (!trial) return;
-  document.getElementById("trial-note").textContent = {asking: "Waiting for a better description…", drawing: "Drawing a new picture…",
-    failed: `No new picture. ${trialError}`}[trial] || "Which picture shows the meaning?";
-  document.getElementById("trial-pictures").hidden = trial !== "ready";
+  document.getElementById("trial-note").textContent = note;
+  document.getElementById("trial-pictures").hidden = !digest;
+  document.getElementById("trial-text").hidden = !digest;
   document.getElementById("trial-old").parentElement.hidden = !old;
   if (old) document.getElementById("trial-old").src = old.src;
   if (digest) document.getElementById("trial-new").src = `/media/${digest}`;
-  dialog.querySelector("[data-trial-action='use']").hidden = trial !== "ready";
-  dialog.querySelector("[data-trial-action='drop']").textContent = {ready: "Keep the old one", failed: "OK"}[trial] || "Cancel";
+  for (const name of ["answer", "example"]) {
+    const field = document.getElementById(`trial-${name}`);
+    // Never replace text the learner is changing.
+    if (field !== document.activeElement && !writingNew) field.value = picture.dataset[name];
+    document.getElementById(`trial-${name}-state`).textContent = changed.split(" ").includes(name) ? "changed" : "unchanged";
+    const play = document.getElementById(`trial-${name}-play`);
+    const sound = picture.dataset[`${name}Audio`];
+    play.hidden = !sound;
+    play.dataset.sound = sound ? `/media/${sound}` : "";
+  }
+  dialog.querySelector("[data-trial-action='use']").hidden = !digest || trial === "recording";
+  dialog.querySelector("[data-trial-action='drop']").textContent = digest ? "Keep the old card" : trial === "failed" ? "OK" : "Cancel";
+}
+
+// The learner's own text for the new version. The card itself stays as it is.
+async function saveNewText(card) {
+  const picture = card.querySelector("[data-part='picture']");
+  if (!picture.dataset.new) return;
+  const changes = Object.fromEntries(["answer", "example"].map((name) => [name, document.getElementById(`trial-${name}`).value.trim()])
+    .filter(([name, value]) => value !== picture.dataset[name].trim()));
+  if (!Object.keys(changes).length) return;
+  const {version} = await post(`/cards/${card.dataset.id}/picture/text`, changes);
+  Object.assign(picture.dataset, changes, {version});
+  board().dataset.busy = "yes";
 }
 
 function openReview(card) {
@@ -440,6 +465,7 @@ if (dialog) {
     const card = document.getElementById(reviewed);
     try {
       await describing;
+      await writingNew;
       if (await save(card)) await action(card);
       showError(card);
     } catch (error) {
@@ -462,6 +488,14 @@ if (dialog) {
       await describing;
       describing = null;
       await refresh();
+    } else if (event.target.dataset.newText) {
+      const card = document.getElementById(reviewed);
+      let failed = "";
+      writingNew = saveNewText(card).catch((error) => { failed = error.message; });
+      await writingNew;
+      writingNew = null;
+      showError(card, failed);
+      if (failed) document.getElementById("review-note").textContent = failed; else await refresh();
     } else if (event.target.dataset.field) {
       const card = document.getElementById(reviewed);
       card.querySelectorAll("textarea").forEach(grow);
@@ -472,7 +506,11 @@ if (dialog) {
   dialog.addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (!button) return;
-    if (button.dataset.side) flip(button.dataset.side);
+    if (button.dataset.sound) {
+      player?.pause();
+      player = new Audio(button.dataset.sound);
+      player.play().catch(() => {});
+    } else if (button.dataset.side) flip(button.dataset.side);
     else if (button.dataset.step) step(Number(button.dataset.step));
     else if (button.id === "approve-card") approveAndNext();
     else if (button.id === "own-picture") document.getElementById("picture-file").click();
@@ -481,8 +519,9 @@ if (dialog) {
     } else if (button.dataset.trialAction) {
       attempt(async (card) => {
         const problem = document.getElementById("review-problem");
+        const {version} = card.querySelector("[data-part='picture']").dataset;
         const {revision} = await post(`/cards/${card.dataset.id}/picture/${button.dataset.trialAction}`,
-          {revision: card.dataset.revision, problem: problem?.value || ""});
+          {revision: card.dataset.revision, version: version || "", problem: problem?.value || ""});
         card.dataset.revision = revision;
         if (problem) problem.value = "";
         board().dataset.busy = "yes";
@@ -500,7 +539,9 @@ if (dialog) {
     if (!dialog.open) return;
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
-      approveAndNext();
+      const accept = dialog.querySelector("[data-trial-action='use']");
+      if (accept.closest("[hidden]") || accept.hidden) approveAndNext();
+      else { document.activeElement?.blur(); accept.click(); }
       return;
     }
     if (event.key === "Enter" && event.target.tagName === "INPUT") event.preventDefault();

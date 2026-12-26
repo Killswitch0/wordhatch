@@ -113,6 +113,13 @@ def attachments(db, draft_id):
            ORDER BY da.slot""", (draft_id,))]
 
 
+def put_asset(db, draft_id, slot, digest, provenance, recipe_key):
+    db.execute("""INSERT INTO draft_asset(draft_id,slot,digest,recipe_key,provenance_json)
+                  VALUES (?,?,?,?,?) ON CONFLICT(draft_id,slot) DO UPDATE SET
+                  digest=excluded.digest,recipe_key=excluded.recipe_key,provenance_json=excluded.provenance_json,stale=0""",
+               (draft_id, slot, digest, recipe_key, storage.encode(provenance)))
+
+
 def attach_asset(database, draft_id, revision, slot, digest, provenance, recipe_key=None):
     if slot not in SLOTS:
         raise ValueError("Unknown media slot.")
@@ -130,10 +137,7 @@ def attach_asset(database, draft_id, revision, slot, digest, provenance, recipe_
         if existing and existing["digest"] == digest and existing["recipe_key"] == recipe_key and not existing["stale"]:
             return revision
         storage.cancel_ready(db, draft_id)
-        db.execute("""INSERT INTO draft_asset(draft_id,slot,digest,recipe_key,provenance_json)
-                      VALUES (?,?,?,?,?) ON CONFLICT(draft_id,slot) DO UPDATE SET
-                      digest=excluded.digest,recipe_key=excluded.recipe_key,provenance_json=excluded.provenance_json,stale=0""",
-                   (draft_id, slot, digest, recipe_key, storage.encode(provenance)))
+        put_asset(db, draft_id, slot, digest, provenance, recipe_key)
         db.execute("""UPDATE draft SET state='draft',approved_revision=NULL,revision=revision+1,
                       updated_at=? WHERE id=?""", (storage.now(), draft_id))
         return revision + 1
@@ -163,22 +167,33 @@ def remove_audio(database, draft_id, revision):
     remove_asset(database, draft_id, revision, "audio")
 
 
+def check_audio_recipe(recipe):
+    required = {"text", "language", "provider", "model_revision", "voice", "rate"}
+    if not required <= recipe.keys() or any(not recipe.get(key) for key in required):
+        raise ValueError("Incomplete pronunciation recipe.")
+    if (not isinstance(recipe["text"], str) or len(recipe["text"]) > 500
+            or type(recipe["rate"]) not in (int, float) or not 0.5 <= recipe["rate"] <= 2):
+        raise ValueError("Draft changed or pronunciation request is invalid.")
+
+
+def record_text(database, recipe, provider, slot):
+    """Read a text out without putting it on a card. Returns (digest, recipe key)."""
+    check_audio_recipe(recipe)
+    return make_cached(database, recipe, provider, slot, "wav", store_audio)
+
+
 def generate_audio(database, draft_id, revision, recipe, provider, slot="audio"):
     """Call an explicitly supplied offline provider on a cache miss.
 
     This function is tested with synthetic PCM. No voice provider is installed
     or enabled by default.
     """
-    required = {"text", "language", "provider", "model_revision", "voice", "rate"}
-    if not required <= recipe.keys() or any(not recipe.get(key) for key in required):
-        raise ValueError("Incomplete pronunciation recipe.")
+    check_audio_recipe(recipe)
     with storage.connection(database) as db:
         from .drafts import get
         draft = get(db, draft_id)
         if (draft["revision"] != revision or draft["state"] not in ("draft", "approved")
-                or recipe["language"] != draft["language"]
-                or not isinstance(recipe["text"], str) or len(recipe["text"]) > 500
-                or type(recipe["rate"]) not in (int, float) or not 0.5 <= recipe["rate"] <= 2):
+                or recipe["language"] != draft["language"]):
             raise ValueError("Draft changed or pronunciation request is invalid.")
     return generate_cached(database, draft_id, revision, recipe, provider, slot, "wav", store_audio)
 
@@ -250,6 +265,8 @@ def unused_assets(db, *, include_cache=False):
            FROM asset a WHERE a.created_at < ?
            AND NOT EXISTS (SELECT 1 FROM draft_asset d WHERE d.digest=a.digest)
            AND NOT EXISTS (SELECT 1 FROM draft d WHERE json_extract(d.field_meta_json,'$.image.trial.digest')=a.digest)
+           AND NOT EXISTS (SELECT 1 FROM draft d, json_each(d.field_meta_json,'$.image.trial.audio') t
+                           WHERE json_extract(t.value,'$.digest')=a.digest)
            AND NOT EXISTS (SELECT 1 FROM asset_recipe r WHERE r.digest=a.digest AND
                            (?=0 OR EXISTS (SELECT 1 FROM draft_asset d WHERE d.recipe_key=r.recipe_key)))
            AND NOT EXISTS (SELECT 1 FROM delivery e, json_each(e.snapshot_json,'$.media') m

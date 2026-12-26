@@ -96,7 +96,7 @@ def test_a_better_description_waits_beside_the_picture_too(ready):
     text = response.get_data(as_text=True)
     asked = json.loads(text.splitlines()[-1])
     assert (asked["rejected_image_prompt"], asked["problem"]) == ("a harmonica", "It is a box.")
-    assert "Some items have a `rejected_image_prompt`" in text
+    assert "With a `rejected_image_prompt`" in text
     ready.reply(response.headers["X-Vocabulary-Request"], json.dumps([{
         "id": before["id"], "word": "harmonica", "meaning": "Something else.", "example": "New.", "image_prompt": "a flat metal harmonica"}]))
     ready.draw()
@@ -180,7 +180,7 @@ def test_library_offers_a_file_for_a_card_that_was_sent(ready):
     post(ready, card(ready), "/new")
     ready.draw()
     page = ready.web.get(f"/library/{card(ready)['term_id']}", base_url=BASE).get_data(as_text=True)
-    assert "Save the new picture" in page and "Use the new one" not in page
+    assert "Save the new picture" in page and "Accept &amp; Save" not in page  # Anki is not connected here.
 
 
 def test_library_offers_the_same_choice(ready):
@@ -188,5 +188,6 @@ def test_library_offers_the_same_choice(ready):
     post(ready, before, "/new")
     ready.draw()
     page = ready.web.get(f"/library/{before['term_id']}", base_url=BASE).get_data(as_text=True)
-    assert "Which picture shows the meaning?" in page and "Get a better description" in page
+    assert "New picture. The text and audio stay the same." in page and "New picture and example" in page
+    assert "Accept &amp; Save" in page and "Keep the old card" in page
     assert create_app(ready.database).test_client().get(f"/library/{before['term_id']}", base_url=BASE).status_code == 200

@@ -32,6 +32,7 @@ The roadmap is the implementation tracker. Keep historical measurements and veri
 | 9 · AI provider without copying | `./vocab` connects an installed Claude Code or Codex CLI. Marked cards wait for its answer, then continue by themselves. The optional local AI is used only if chosen, or if no assistant was ever connected. | [Enrichment](enrichment.md#exchange-with-the-ai-provider), B/C/G/I/N |
 | 10 · Choose between two pictures | A new picture waits beside the old one. Own description, or a better one from the chosen AI provider. Cards in Anki get a file to save. | [Enrichment](enrichment.md#another-picture-for-a-card), G/N |
 | 11 · Finished decks for other profiles | The Decks page sends exported cards again to the open profile, without generating anything. Tested with two fake profiles only. | [D32](decisions.md), [Anki](anki.md) |
+| 12 · New version of a card | Another scene brings a matching example and its recording. One review, one **Accept & Save**, and a confirmed update of the existing note. Tested with a fake Anki only. | [D33](decisions.md), [Enrichment](enrichment.md#another-picture-for-a-card), [Anki](anki.md#new-version-of-a-card-in-anki) |
 
 The [acceptance scenarios](verification.md) define the referenced lettered IDs. The [validation experiments](validation.md) define V1–V7.
 
@@ -39,6 +40,7 @@ The [acceptance scenarios](verification.md) define the referenced lettered IDs. 
 
 - **V1 / recovery** — recreate the named registry volume with synthetic data, rehearse backup and restore through Docker, and verify starting Docker Desktop from closed.
 - **V2/V4 / Anki** — user reports the disposable-profile walkthrough passed. Run the [two-profile walkthrough](verification.md#two-profile-walkthrough) before using a real collection. It includes the interrupted-create/uncertain-send drill. Also check playback and appearance inside the Anki client. No personal-profile tests.
+- **Changing a note** — run the [note update walkthrough](verification.md#note-update-walkthrough) in a disposable profile before using it on a real collection.
 - **Overnight** — run one real batch with the real models and `./vocab awake`, with the screen off.
 - **V5 / audio** — listen to the revised recordings, verify Piper synthesis in Docker if opting into Piper, and verify real Anki playback.
 - **V6 / images** — review the latest FLUX.2 klein prompts in the running app and actual Anki preview. The comparison recorded 39 seconds/picture median for klein and 36 for Bonsai. Confirm resource usage under the intended workload. Live Draw Things remains unverified.
