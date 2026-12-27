@@ -2,6 +2,23 @@
 
 Wordhatch turns words and phrases into reviewed Anki cards on your computer. The app remembers previous encounters, checks duplicates across decks, and makes meanings, examples, IPA, audio and pictures.
 
+<table>
+  <tr>
+    <th width="33%">1. Add words</th>
+    <th width="33%">2. Get finished cards</th>
+    <th width="33%">3. Export to Anki</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/add-words.webp" alt="The Add words page with eight English words and phrases, one per line"></td>
+    <td><img src="docs/images/generate-cards.webp" alt="Finished cards with pronunciation, meaning, example, picture and audio buttons"></td>
+    <td><img src="docs/images/export-to-anki.webp" alt="The confirmation page with the Anki profile, the number of cards and the new deck"></td>
+  </tr>
+</table>
+
+Every word stays in your **Library**, with its picture, meaning and audio:
+
+![The Library with eight picture cards: windowsill, noodles, melt, raincoat, rusty, desk lamp, spices and laundry basket](docs/images/library.webp)
+
 - **The AI provider you choose** writes the meanings and picture descriptions. Claude Code and Codex are supported equally, with the login you already have and no API key. Your new words are sent to Anthropic or OpenAI for this. A local AI is also possible.
 - **Your computer** records the audio, draws the pictures and keeps all your data.
 - **Qwen 9B**, a local AI, is optional. It writes the text without internet, but describes pictures less exactly.
