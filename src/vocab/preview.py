@@ -12,11 +12,18 @@ SOUND = re.compile(r"\[sound:([^\]]+)\]")
 FALLBACK = {"css": ".card{font:20px/1.5 arial;text-align:center}",
             "templates": [{"front": "{{Word}}", "back": "{{FrontSide}}<hr id=answer>{{Meaning}}"}]}
 FALLBACK_FIELDS = {"term": "Word", "answer": "Meaning"}
+NO_DECK = "Deck name"  # The deck is chosen at the export, so an open card has none yet.
 
 
 def design(db, note_type_id):
     row = db.execute("SELECT value_json FROM settings WHERE key='card_designs'").fetchone()
     return json.loads(row[0]).get(note_type_id) if row else None
+
+
+def deck_name(db, draft):
+    row = db.execute("""SELECT json_extract(snapshot_json,'$.deck.name') FROM delivery
+                        WHERE draft_id=? AND state='confirmed' ORDER BY id DESC LIMIT 1""", (draft["id"],)).fetchone()
+    return row[0] if row else NO_DECK
 
 
 def render(template, fields, front=""):
@@ -44,6 +51,9 @@ def document(db, draft, target, side):
     mapping = target["mapping"] if chosen else FALLBACK_FIELDS
     chosen = chosen or FALLBACK
     fields, _ = exports.card_fields(draft, mapping, [])
+    name = deck_name(db, draft)
+    # As in Anki, a note field with the same name wins.
+    fields = {"Deck": exports.html_text(name), "Subdeck": exports.html_text(name.rsplit("::", 1)[-1]), **fields}
     names = {f"vocab_{asset['digest']}.{asset['format']}": asset["digest"] for asset in draft["assets"]}
     template = chosen["templates"][0]
     html = front = render(template["front"], fields)

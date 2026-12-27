@@ -581,3 +581,12 @@ Text only, one request each to Claude Code and Codex, no pictures drawn. Before 
 - **Before only.** Both skipped *although*, *nevertheless*, *actually*, *by the way*, *assume* and *hypothesis*, and both described *coincidence*, *kick the bucket* and *lantern*.
 - **Tests.** 570 passed, 9 skipped in Docker.
 - **Still open.** One run per provider, so no error rate. The first three words showed the problem, so they are no independent test. The new descriptions were not drawn.
+
+### Deck name on cards · 27 December 2026
+
+Anki's own engine 26.11 in Docker without network, on new collections with synthetic notes.
+
+- **Template edit.** With `{{Deck}}` both sides showed each card's own deck, also after a rename. Notes, scheduling and reviews were unchanged, and no full sync was needed.
+- **Copied note type.** An imported deck brought a second type, "4000 EEW+". Editing only "4000 EEW" did not change its cards, editing "4000 EEW+" did. A later import with the old template did not bring the title back.
+- **Real use.** The learner made the edit in Anki and reports that the titles are right.
+- **Tests.** 571 passed, 9 skipped in Docker, plus 8 JavaScript checks. The new preview test fails with the old code. The launcher tests were not run.

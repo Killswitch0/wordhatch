@@ -490,3 +490,28 @@ def test_setup_from_an_earlier_version_keeps_working_without_its_deck(database, 
     assert not re.search(r"<option[^>]* selected", page)
     sender.thread.join(5)
     assert sender.status()["added"] == 1
+
+
+# The deck name on a card
+
+def test_preview_shows_the_deck_name_like_anki(database, anki):
+    test, title = anki.active, '<div class="deck">{{Deck}}|{{Subdeck}}</div>'
+    for template in test.types[0]["templates"]:
+        template.update(questionHtml=title + "{{Expression}}", answerHtml=title + "{{Gloss}}")
+    sync.refresh(database, client(anki))
+    web, sender = open_app(database, anki)
+    selected = ready(database, "lantern")
+    card = selected[0].split(":")[0]
+
+    def shown():
+        faces = [html(web, f"/cards/{card}/face/{side}") for side in ("front", "back")]
+        titles = [re.search(r'<div class="deck">(.*?)</div>', face)[1] for face in faces]
+        assert titles[0] == titles[1]
+        return titles[0]
+    assert shown() == "Deck name|Deck name"  # No deck is chosen yet.
+
+    confirm(web, selected, deck_name="Reading::Sea & <b>shore</b>")
+    sender.thread.join(5)
+    assert sender.status()["added"] == 1, sender.status()
+    escaped = "Sea &amp; &lt;b&gt;shore&lt;/b&gt;"
+    assert shown() == f"Reading::{escaped}|{escaped}"

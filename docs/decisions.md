@@ -356,6 +356,14 @@ Trade-off. The prompt grew from 13,800 to 15,898 characters. Pictures use calmer
 
 Trade-off. The prompt grew to 16,442 characters. The finished card does not say that the picture was left out on purpose, only the import preview does. See [evidence](validation.md#a-picture-only-if-it-helps--26-december-2026).
 
+## D37 · The deck name on a card comes from Anki
+
+27 December 2026. Every exported card said "4000 Essential English Words", whatever its deck.
+
+- **Cause.** The title was plain text in the learner's note type. The app only reads that template. Decks that reach another profile as a file can bring their own copy of the note type. Here it became "4000 EEW+" beside an older "4000 EEW", so the edit has to be made in the type that the cards use.
+- **Correction.** The learner puts Anki's `{{Deck}}` in the template. Anki fills it in whenever it shows a card, so old cards and renamed decks follow at once. The app never edits templates.
+- **Preview.** Only the app's own preview needed code, because it left `{{Deck}}` empty. It shows the deck name from the export, or "Deck name" before that. It does not follow a later rename in Anki. See [evidence](validation.md#deck-name-on-cards--27-december-2026).
+
 ## Scope review
 
 The main residual risk is concurrency across two applications. A local transaction cannot make a remote write atomic. Keep recovery conservative. The smallest useful cut is saved input, identity, observation and review. Defer the export ledger until writes, media metadata until media, and any persistent job table until an actual scheduling need. Keep these decisions current with dated changes, evidence and consequences.
