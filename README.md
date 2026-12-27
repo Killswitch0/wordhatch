@@ -80,6 +80,8 @@ Only two parts depend on the system: the script, and the picture engine it insta
 
 On first connection, choose **Connect Anki**, review the open profile, note type and field mappings, then confirm. The app remembers mapping choices and vocabulary history. Nothing is written to Anki unless you confirmed the profile and deck for those cards.
 
+No suitable note type yet? The separate [Anki Style](https://github.com/Killswitch0/anki-style) template has a field for every part of a card. It is optional, and your own note type works too.
+
 ### Cards from your AI provider, without copying
 
 Large external models usually describe how things look more exactly than the small local AI. The pictures are still drawn on your computer. `./vocab` connects what is installed and signed in.
